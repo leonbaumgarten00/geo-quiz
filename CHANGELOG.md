@@ -12,6 +12,9 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - Globus: alle Länder anklickbar; nicht verfügbare Länder zeigen in der Kachel, dass sie noch fehlen und ob sie in GeoGuessr vorkommen
 - Globus: Länder mit offizieller Street-View-Abdeckung (GeoGuessr) heben sich farblich ab, mit Legende; Liste und Quellen in `docs/data/geoguessr-coverage.json`
 - Fehler behoben: Hinweis beim Überfahren nicht verfügbarer Länder auf dem Globus brach ab
+- Deutschland: neue Ebene „Bundesländer“ (16), wählbar unter „Ebene“; Stadtstaaten haben einen Klickpunkt, Gebietsauswahl und Zusammenfassen entfallen hier
+- Datensätze können `dotMax` (km²) setzen: bis zu dieser Fläche bekommt ein Gebiet einen Klickpunkt
+- Quellenangabe der Karte wechselt jetzt mit dem gewählten Datensatz
 
 ## 0.6.0 – 2026-12-04
 - Neues Design: Logo „geoquiz“ mit Favicon, Schriften Space Grotesk und Inter

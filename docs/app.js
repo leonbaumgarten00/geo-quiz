@@ -194,6 +194,7 @@ async function loadDs(id) {
   rawById = new Map(ds.regions.map(r => [r.id, r]));
   renderCountry();
   $('optMerge').closest('label').hidden = !(ds.merge && ds.merge.length);
+  $('optStates').closest('label').hidden = !ds.laender.features.length;
   state.clear(); ready = false; styleReady = false;
   rebuild(store.get('gq.group.' + ds.id));
   if (map) { map.setMaxBounds(null); map.setStyle(styleUrl()); }
@@ -203,7 +204,7 @@ function ensureMap() {
   if (map) return;
   map = new maplibregl.Map({container: 'map', style: styleUrl(), bounds: ds.bounds,
     fitBoundsOptions: {padding: 20}, dragRotate: false, pitchWithRotate: false, touchPitch: false,
-    renderWorldCopies: false, maxZoom: 13, attributionControl: {compact: true, customAttribution: ds.attribution}});
+    renderWorldCopies: false, maxZoom: 13, attributionControl: {compact: true}});
   map.touchZoomRotate.disableRotation();
   window.quizMap = map;   // für Tests und Konsole
   map.addControl(new maplibregl.NavigationControl({showCompass: false}), 'bottom-right');
@@ -236,12 +237,12 @@ function onStyle() {
 function addLayers() {
   if (!ds || !styleReady || map.getSource('kreise')) { if (map.getSource('kreise')) applyOptions(); return; }
   const road = $('optStyle').value === 'road', c = road ? ROADC : PAL[theme()];
-  map.addSource('kreise', {type: 'geojson', data: ds.kreise, promoteId: 'id'});
+  map.addSource('kreise', {type: 'geojson', data: ds.kreise, promoteId: 'id', attribution: ds.attribution});   // Quellenangabe wechselt mit dem Datensatz
   map.addSource('laender', {type: 'geojson', data: ds.laender});
   map.addSource('mask', {type: 'geojson', data: ds.mask});
   map.addSource('border', {type: 'geojson', data: ds.border});
   map.addSource('dots', {type: 'geojson', promoteId: 'id', data: {type: 'FeatureCollection',
-    features: ds.regions.filter(r => r.area < 250).map(r => ({type: 'Feature', properties: {id: r.id, area: r.area}, geometry: {type: 'Point', coordinates: r.c}}))}});
+    features: ds.regions.filter(r => r.area < dotMax()).map(r => ({type: 'Feature', properties: {id: r.id, area: r.area}, geometry: {type: 'Point', coordinates: r.c}}))}});
   const fs = k => ['feature-state', k];
   const fill = ['match', ['coalesce', fs('s'), 'todo'],
     'ok1', COLORS.ok1, 'ok2', COLORS.ok2, 'ok3', COLORS.ok3, 'fail', COLORS.fail,
@@ -287,7 +288,8 @@ function updateDots() {
   const hidden = [...canon].filter(([raw, c]) => raw !== c).map(([raw]) => raw);
   map.setFilter('d-circle', ['all', ['<', ['get', 'area'], maxArea], ['!', ['in', ['get', 'id'], ['literal', hidden]]]]);
 }
-function setFS(raw, obj) { if (!ready) return; map.setFeatureState({source: 'kreise', id: raw}, obj); if (rawById.get(raw).area < 250) map.setFeatureState({source: 'dots', id: raw}, obj); }
+const dotMax = () => ds.dotMax || 250;   // Gebiete unter dieser Fläche (km²) bekommen einen Klickpunkt
+function setFS(raw, obj) { if (!ready) return; map.setFeatureState({source: 'kreise', id: raw}, obj); if (rawById.get(raw).area < dotMax()) map.setFeatureState({source: 'dots', id: raw}, obj); }
 function setCls(id, s) { for (const m of members.get(id)) { state.set(m, s); setFS(m, {s}); } }
 function setFlag(id, flag, on) { for (const m of members.get(id)) setFS(m, {[flag]: on}); }
 // Schwerer Modus: während der Runde bleiben gefundene Gebiete unmarkiert
@@ -314,6 +316,7 @@ function rebuild(keepGroup) {
   $('selGroup').innerHTML = `<option value="*">${esc(t('all', {n: regions.length}))}</option>` +
     groups.map(gr => `<option value="${esc(gr)}">${esc(gr)} (${count(gr)})</option>`).join('');
   if (prev && [...$('selGroup').options].some(o => o.value === prev)) $('selGroup').value = prev;
+  $('selGroup').closest('label').hidden = groups.length < 2;   // z. B. Bundesländer: keine Unterteilung
   const s = $('selGroup').value;
   g.mode = 'idle'; clearInterval(g.timer);
   g.scope = regions.filter(r => s === '*' || r.group === s).map(r => r.id); g.scopeSet = new Set(g.scope); g.res = {};
