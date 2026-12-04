@@ -20,6 +20,11 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - Ergebnis: Trefferquote als Ring, der sich füllt, Verteilung als Balken, Konfetti bei 100 % oder neuem Bestwert
 - Einstellungen als Schublade (Handy: von unten) mit Wahl System/Hell/Dunkel
 - Respektiert „Bewegung reduzieren“ des Systems
+- Realistischer Globus: Satellitenbild NASA Blue Marble (gemeinfrei) als Kacheln in `docs/tiles/earth` (Stufe 0–4, erzeugt mit `scripts/earth_tiles.py`); spielbare Länder blau getönt, Länder ohne GeoGuessr abgedunkelt
+- Tag und Nacht in Echtzeit: Nachtseite mit drei Dämmerungsstufen nach dem aktuellen Sonnenstand, Uhrzeit (UTC) in der Legende
+- Sternenhimmel neu gezeichnet: Milchstraße mit Staubstreifen, Sternfarben nach Spektralklasse, helle Sterne mit Beugungsstrahlen, Funkeln, Sternschnuppen, Parallaxe
+- Einflug zum Start: der Globus kommt aus der Ferne heran, die Tagseite zeigt nach vorn
+- Hauptmenü liegt in beiden Darstellungen im Weltall
 
 ## 0.7.0 (in Arbeit auf dev)
 - Globus: alle Länder anklickbar; nicht verfügbare Länder zeigen in der Kachel, dass sie noch fehlen und ob sie in GeoGuessr vorkommen

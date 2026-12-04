@@ -55,9 +55,9 @@ async function init() {
   $('chips').onclick = e => { const b = e.target.closest('[data-c]'); if (b) selectCountry(b.dataset.c, true); };
   // Länder mit offizieller Street-View-Abdeckung (kommen in GeoGuessr vor), Quellen in der Datei
   try { geoCountries = (await (await fetch('data/geoguessr-coverage.json?v=' + V)).json()).countries; } catch (e) { console.error(e); }
-  initGlobe(countries);
-  // Kein Land vorgewählt: der Globus dreht sich, bis jemand ein Land anklickt
-  globe.jumpTo({center: [-15, 30], zoom: gz(1.6)});
+  initGlobe(countries); initSky();
+  // Kein Land vorgewählt: der Globus dreht sich, bis jemand ein Land anklickt; Start mit Blick auf die Tagseite
+  globe.jumpTo({center: [sunPos().lng - 25, 25], zoom: gz(calm() ? 1.6 : 0.2)});
 }
 function renderChips() {
   $('chips').innerHTML = countries.map(id => `<button class="chip" type="button" aria-pressed="${id === country}" data-c="${esc(id)}">${esc(dsT(catalog.find(c => c.country === id), 'countryName'))}</button>`).join('');
@@ -82,12 +82,44 @@ function applyLang() {
 let globe = null, spin = true, spinT = 0, globeActive = [], geoCountries = [], infoId = null;
 // Zoomstufe an die Größe des Globus-Bereichs anpassen (Bezug: 900 px), damit er auf dem Handy ganz sichtbar bleibt
 const gz = z => { const el = $('globe'); return Math.max(0, z + Math.log2(Math.min(el.clientWidth, el.clientHeight) / 900)); };
-// Drei Stufen: spielbar (Akzentfarbe), kommt in GeoGuessr vor (helles Land), sonst (gedämpft)
+// Realistischer Globus (Satellitenbild „Blue Marble“ der NASA): Länder werden nur getönt, damit das Bild sichtbar bleibt.
+// Drei Stufen: spielbar (blau getönt), kommt in GeoGuessr vor (natürlich), sonst (abgedunkelt)
 function landColor(active) {
-  const c = PAL[theme()], hov = ['boolean', ['feature-state', 'hover'], false];
-  return ['case', ['in', ['get', 'id'], ['literal', active]], ['case', hov, c.activeHover, c.active],
-    ['in', ['get', 'id'], ['literal', geoCountries]], ['case', hov, c.landHover, c.land],
-    ['case', hov, c.landOffHover, c.landOff]];
+  const hov = ['boolean', ['feature-state', 'hover'], false];
+  return ['case', ['in', ['get', 'id'], ['literal', active]], ['case', hov, 'rgba(150,180,255,0.7)', 'rgba(120,155,255,0.52)'],
+    ['in', ['get', 'id'], ['literal', geoCountries]], ['case', hov, 'rgba(255,255,255,0.22)', 'rgba(0,0,0,0)'],
+    ['case', hov, 'rgba(2,5,14,0.32)', 'rgba(2,5,14,0.55)']];
+}
+// ---------- Sonnenstand: Tag und Nacht in Echtzeit ----------
+function sunPos(date = new Date()) {
+  const r = Math.PI / 180, d = date / 864e5 + 2440587.5 - 2451545;
+  const g = (357.529 + 0.98560028 * d) * r, q = 280.459 + 0.98564736 * d;
+  const L = (q + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * r, e = (23.439 - 3.6e-7 * d) * r;
+  const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)) / r, dec = Math.asin(Math.sin(e) * Math.sin(L)) / r;
+  const gmst = (18.697374558 + 24.06570982441908 * d) % 24;
+  return {lng: ((ra - gmst * 15) % 360 + 540) % 360 - 180, dec};
+}
+// Gebiet, in dem die Sonne tiefer als h Grad steht, als Polygon (für Dämmerungsstufen 0°, −6°, −12°)
+function nightPoly(h, sun) {
+  const r = Math.PI / 180, sd = Math.sin(sun.dec * r), cd = Math.cos(sun.dec * r), pole = sun.dec > 0 ? -90 : 90, ring = [];
+  const alt = (la, H) => Math.asin(Math.sin(la) * sd + Math.cos(la) * cd * Math.cos(H));
+  for (let lng = -180; lng <= 180; lng += 2) {
+    const H = (lng - sun.lng) * r, a = sd, b = cd * Math.cos(H), R = Math.hypot(a, b), dl = Math.atan2(b, a);
+    const k = Math.asin(Math.max(-1, Math.min(1, Math.sin(h * r) / R)));
+    let lat = [k - dl, Math.PI - k - dl, -Math.PI - k - dl].find(x => Math.abs(x) <= Math.PI / 2 + 1e-9);
+    if (lat === undefined) lat = pole * r;
+    // auf der richtigen Seite? (Sonnenhöhe am Pol muss unter h liegen, sonst ganze Spalte Nacht/Tag)
+    if (Math.abs(alt(lat, H) / r - h) > 1) lat = alt(0, H) / r < h ? -pole * r : pole * r;
+    ring.push([lng, lat / r]);
+  }
+  ring.push([180, pole], [-180, pole], ring[0]);
+  return {type: 'Feature', properties: {}, geometry: {type: 'Polygon', coordinates: [ring]}};
+}
+function updateNight() {
+  if (!globe || !globe.getSource('night')) return;
+  const sun = sunPos();
+  globe.getSource('night').setData({type: 'FeatureCollection', features: [0, -6, -12].map((h, i) => ({...nightPoly(h, sun), properties: {i}}))});
+  const d = new Date(); $('utc').textContent = `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')} UTC`;
 }
 // Nur das angewählte Land leuchtet (pulsierender Rand), andere spielbare Länder sind nur farblich abgehoben
 function glowOn(id) {
@@ -112,29 +144,36 @@ function renderInfo() {
 addEventListener('themechange', () => {
   COLORS = FEED[theme()];
   if (globe && globe.isStyleLoaded()) {
-    const c = PAL[theme()];
-    globe.setPaintProperty('ocean', 'background-color', c.ocean);
     globe.setPaintProperty('land', 'fill-color', landColor(globeActive));
-    globe.setPaintProperty('edge', 'line-color', c.edge);
-    globe.setPaintProperty('glow', 'line-color', c.glow);
   }
   if (map) { ready = false; styleReady = false; map.setMaxBounds(null); map.setStyle(styleUrl()); }
 });
 function initGlobe(active) {
   globe = new maplibregl.Map({container: 'globe', center: [10, 30], zoom: 1.4, minZoom: 0, maxZoom: 5,
-    attributionControl: {compact: true, customAttribution: 'Natural Earth'}, dragRotate: false, touchPitch: false,
+    attributionControl: {compact: true, customAttribution: 'Natural Earth · Satellitenbild: NASA Blue Marble'}, dragRotate: false, touchPitch: false,
     style: {version: 8, projection: {type: 'globe'},
       // Atmosphärenschimmer um den Globus, er schwebt vor dem Sternenhimmel (#globe in index.html)
       sky: {'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 4, 0.8, 6, 0]},
-      sources: {w: {type: 'geojson', data: 'data/world.json?v=' + V, promoteId: 'id'}},
+      sources: {w: {type: 'geojson', data: 'data/world.json?v=' + V, promoteId: 'id'},
+        // Satellitenbild als Kacheln (Stufe 0–4) aus NASA Blue Marble, gemeinfrei; erzeugt mit scripts/earth_tiles.py
+        earth: {type: 'raster', tiles: [new URL('tiles/earth/{z}/{x}/{y}.jpg', location.href).href.replace(/%7B/g, '{').replace(/%7D/g, '}')], tileSize: 256, maxzoom: 4},
+        night: {type: 'geojson', data: {type: 'FeatureCollection', features: []}}},
       layers: [
-        {id: 'ocean', type: 'background', paint: {'background-color': PAL[theme()].ocean}},
-        {id: 'land', type: 'fill', source: 'w', paint: {'fill-color': landColor(active)}},
-        {id: 'edge', type: 'line', source: 'w', paint: {'line-color': PAL[theme()].edge, 'line-width': 0.6}},
+        {id: 'ocean', type: 'background', paint: {'background-color': '#04122b'}},
+        {id: 'earth', type: 'raster', source: 'earth', paint: {'raster-fade-duration': 400, 'raster-saturation': 0.1, 'raster-contrast': 0.08}},
+        {id: 'land', type: 'fill', source: 'w', paint: {'fill-color': landColor(active), 'fill-antialias': false}},
+        {id: 'edge', type: 'line', source: 'w', paint: {'line-color': 'rgba(255,255,255,0.28)', 'line-width': 0.5}},
+        {id: 'act', type: 'line', source: 'w', filter: ['in', ['get', 'id'], ['literal', active]], paint: {'line-color': '#b9ccff', 'line-width': 1.1, 'line-opacity': 0.9}},
+        // Nachtseite in drei Dämmerungsstufen
+        {id: 'night', type: 'fill', source: 'night', paint: {'fill-color': '#01040d', 'fill-opacity': ['match', ['get', 'i'], 0, 0.42, 1, 0.24, 0.28], 'fill-antialias': false}},
         {id: 'glow', type: 'line', source: 'w', filter: ['==', ['get', 'id'], country || ''],
-          paint: {'line-color': PAL[theme()].glow, 'line-width': 9, 'line-blur': 7, 'line-opacity': 0.8}}]}});
+          paint: {'line-color': '#9fb8ff', 'line-width': 9, 'line-blur': 7, 'line-opacity': 0.8}}]}});
   globeActive = active;
-  globe.on('load', () => { glowOn(country); $('globe').classList.add('ready'); });
+  globe.on('load', () => {
+    glowOn(country); $('globe').classList.add('ready'); updateNight(); setInterval(updateNight, 60000);
+    // Einflug: aus der Ferne heran, die Tagseite zeigt nach vorn
+    if (!country && !calm()) { const c = globe.getCenter(); globe.easeTo({center: c, zoom: gz(1.6), duration: 3200, easing: k => 1 - (1 - k) ** 3}); }
+  });
   globe.touchZoomRotate.disableRotation();
   // Platz für die große Überschrift oben lassen
   // Platz für Überschrift (oben) und schwebende Länder-Kachel (rechts, nur auf breiten Bildschirmen) lassen
@@ -633,6 +672,95 @@ addEventListener('pointermove', e => {
     h.style.setProperty('--px', (e.clientX / innerWidth - .5) * 2); h.style.setProperty('--py', (e.clientY / innerHeight - .5) * 2);
   });
 }, {passive: true});
+
+// ---------- Sternenhimmel: Milchstraße, Farbtemperaturen, Funkeln, Sternschnuppen ----------
+function initSky() {
+  const cv = $('sky'), tw = $('twinkle');
+  let W = 0, H = 0, dpr = 1, twinkles = [], shoots = [], nextShoot = performance.now() + 2500, last = 0;
+  // fester Zufall: der Himmel sieht bei jeder Größe gleich aus
+  const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const gauss = R => { let u = 0; for (let i = 0; i < 4; i++) u += R(); return (u - 2) / 2; };
+  // Sternfarben nach Spektralklasse (O/B bläulich bis K/M orange), weiß am häufigsten
+  const TEMP = ['#9bb0ff', '#aabfff', '#cad7ff', '#e4e8ff', '#f8f7ff', '#f8f7ff', '#fff4ea', '#fff4ea', '#ffe4c4', '#ffd2a1', '#ffc078'];
+  function draw() {
+    const r = cv.getBoundingClientRect(); dpr = Math.min(devicePixelRatio || 1, 2);
+    W = r.width; H = r.height;
+    for (const c of [cv, tw]) { c.width = W * dpr; c.height = H * dpr; }
+    const x = cv.getContext('2d'), R = rng(7);
+    x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
+    // Milchstraße: schräges Band, Kern warm, Ränder bläulich, mit dunklen Staubstreifen
+    const ang = -0.42, cx = W * 0.46, cy = H * 0.52, dx = Math.cos(ang), dy = Math.sin(ang), L = Math.hypot(W, H);
+    const band = (t, off) => [cx + dx * t - dy * off, cy + dy * t + dx * off];
+    x.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 260; i++) {
+      const t = (R() - .5) * L, off = gauss(R) * 70, [px, py] = band(t, off), core = Math.exp(-(((t + L * .08) / (L * .22)) ** 2));
+      const rad = 40 + R() * 120, g = x.createRadialGradient(px, py, 0, px, py, rad);
+      const col = R() < core * .7 ? '255,214,170' : R() < .5 ? '170,190,255' : '220,225,255';
+      g.addColorStop(0, `rgba(${col},${(0.018 + core * 0.03) * (0.6 + R())})`); g.addColorStop(1, `rgba(${col},0)`);
+      x.fillStyle = g; x.fillRect(px - rad, py - rad, rad * 2, rad * 2);
+    }
+    x.globalCompositeOperation = 'source-over';
+    for (let i = 0; i < 90; i++) {
+      const t = (R() - .5) * L * .8, off = gauss(R) * 18 + Math.sin(t / 90) * 14, [px, py] = band(t, off), rad = 18 + R() * 50;
+      const g = x.createRadialGradient(px, py, 0, px, py, rad);
+      g.addColorStop(0, `rgba(1,2,7,${0.25 + R() * 0.25})`); g.addColorStop(1, 'rgba(1,2,7,0)');
+      x.fillStyle = g; x.fillRect(px - rad, py - rad, rad * 2, rad * 2);
+    }
+    x.globalCompositeOperation = 'lighter';
+    // Sterne: viele schwache, wenige helle; im Band der Milchstraße dichter
+    const n = Math.round(W * H / 520);
+    for (let i = 0; i < n; i++) {
+      let px, py;
+      if (R() < .45) { const t = (R() - .5) * L, off = gauss(R) * 90; [px, py] = band(t, off); } else { px = R() * W; py = R() * H; }
+      const m = R() ** 6, rad = .25 + m * 1.6, a = .25 + m * .75 + R() * .2;
+      x.fillStyle = TEMP[R() * TEMP.length | 0]; x.globalAlpha = Math.min(1, a);
+      x.beginPath(); x.arc(px, py, rad, 0, 7); x.fill();
+    }
+    // helle Sterne mit Lichthof und Beugungsstrahlen
+    twinkles = [];
+    for (let i = 0; i < Math.round(W * H / 9000); i++) {
+      const px = R() * W, py = R() * H, c = TEMP[R() * TEMP.length | 0], big = R() < .12;
+      twinkles.push({x: px, y: py, c, r: .7 + R() * (big ? 1.4 : .7), ph: R() * 7, sp: .6 + R() * 1.8});
+      if (!big) continue;
+      x.globalAlpha = 1; const g = x.createRadialGradient(px, py, 0, px, py, 14);
+      g.addColorStop(0, c); g.addColorStop(.15, c + '55'); g.addColorStop(1, c + '00');
+      x.fillStyle = g; x.fillRect(px - 14, py - 14, 28, 28);
+      x.globalAlpha = .35; x.strokeStyle = c; x.lineWidth = .6;
+      x.beginPath(); x.moveTo(px - 16, py); x.lineTo(px + 16, py); x.moveTo(px, py - 16); x.lineTo(px, py + 16); x.stroke();
+    }
+    x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+    cv.classList.add('on');
+  }
+  // Funkeln (≈30 Bilder/s) und gelegentliche Sternschnuppen; nur solange das Hauptmenü sichtbar ist
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if ($('home').hidden || now - last < 33) return;
+    last = now;
+    const x = tw.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
+    const s = now / 1000;
+    for (const p of twinkles) {
+      x.globalAlpha = .45 + .55 * (.5 + .5 * Math.sin(s * p.sp + p.ph)) ** 3;
+      x.fillStyle = p.c; x.beginPath(); x.arc(p.x, p.y, p.r, 0, 7); x.fill();
+    }
+    if (now > nextShoot) {
+      const a = .35 + Math.random() * .5;
+      shoots.push({x: W * (.1 + Math.random() * .8), y: H * Math.random() * .45, vx: Math.cos(a) * 14 * (Math.random() < .5 ? -1 : 1), vy: Math.sin(a) * 14, life: 0, max: 26 + Math.random() * 18});
+      nextShoot = now + 5000 + Math.random() * 9000;
+    }
+    x.lineCap = 'round';
+    for (const p of shoots) {
+      p.life++; p.x += p.vx; p.y += p.vy;
+      const k = p.life / p.max, al = Math.sin(Math.PI * k), g = x.createLinearGradient(p.x, p.y, p.x - p.vx * 9, p.y - p.vy * 9);
+      g.addColorStop(0, `rgba(255,255,255,${al})`); g.addColorStop(1, 'rgba(160,190,255,0)');
+      x.globalAlpha = 1; x.strokeStyle = g; x.lineWidth = 1.6; x.beginPath(); x.moveTo(p.x, p.y); x.lineTo(p.x - p.vx * 9, p.y - p.vy * 9); x.stroke();
+    }
+    shoots = shoots.filter(p => p.life < p.max);
+  }
+  draw();
+  let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(draw, 200); });
+  if (!calm()) requestAnimationFrame(frame);
+  else { const x = tw.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); for (const p of twinkles) { x.fillStyle = p.c; x.beginPath(); x.arc(p.x, p.y, p.r, 0, 7); x.fill(); } }
+}
 
 // ---------- Hilfen ----------
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
