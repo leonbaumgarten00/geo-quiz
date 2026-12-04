@@ -1,0 +1,18 @@
+{
+  "about": "Länder und Gebiete mit offizieller Google-Street-View-Abdeckung, also die Länder, die in GeoGuessr (offizielle Abdeckung, z. B. Weltkarte) vorkommen können. ISO-3166-alpha-3 bzw. Natural-Earth-ADM0_A3-Codes.",
+  "updated": "2026-12-04",
+  "sources": [
+    "https://geohints.com/Country (Liste der Länder mit offizieller Abdeckung, abgerufen 2026-12-04)",
+    "https://eraguessr.ai/guides/geoguessr-countries-list (Google-Straßenveröffentlichungen 2024–2026: Kasachstan, Bosnien und Herzegowina, Costa Rica, Nepal, Paraguay, Georgien; Stand 2026-11-26)",
+    "https://virtualstreets.org/index.php/2025/06/30/4th-major-list-update-google-confirms-coverage-in-kuwait-and-several-other-countries/ (Bestätigung u. a. für Bosnien und Herzegowina und Georgien)"
+  ],
+  "notes": "Kleine Gebiete (z. B. Singapur, Malta, Andorra, Monaco, Gibraltar, Färöer, Jersey, Isle of Man, Guam) stehen in der Liste, sind aber auf dem 1:110-Mio.-Globus nicht als eigene Fläche enthalten. Kuwait ist laut Google angekündigt, aber noch nicht als Straßenabdeckung bestätigt und darum nicht enthalten. Die Liste beim Hinzufügen neuer Länder in GeoGuessr von Hand pflegen.",
+  "countries": [
+    "BWA", "SWZ", "GHA", "KEN", "LSO", "MDG", "NGA", "RWA", "SEN", "ZAF", "TUN", "UGA",
+    "BGD", "BTN", "KHM", "CXR", "IND", "IDN", "ISR", "JPN", "JOR", "KGZ", "LAO", "MYS", "MNG", "PHL", "RUS", "SGP", "KOR", "LKA", "TWN", "THA", "ARE", "VNM", "KAZ", "NPL", "GEO",
+    "ALB", "AND", "AUT", "BEL", "BGR", "HRV", "CZE", "DNK", "EST", "FRO", "FIN", "FRA", "DEU", "GIB", "GRC", "HUN", "ISL", "IRL", "IMN", "ITA", "JEY", "LVA", "LTU", "LUX", "MLT", "MCO", "MNE", "NLD", "MKD", "NOR", "POL", "PRT", "ROU", "SMR", "SRB", "SVK", "SVN", "ESP", "SWE", "CHE", "TUR", "UKR", "GBR", "BIH",
+    "CAN", "CUW", "DOM", "GRL", "GTM", "MEX", "PRI", "USA", "VIR", "CRI",
+    "ASM", "AUS", "GUM", "NZL", "MNP",
+    "ARG", "BOL", "BRA", "CHL", "COL", "ECU", "PER", "URY", "PRY"
+  ]
+}

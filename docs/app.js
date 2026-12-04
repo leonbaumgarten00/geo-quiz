@@ -16,10 +16,10 @@ const FEED = {
 const PAL = {
   light: {sea: '#bfd9dc', todo: '#f3eee3', hover: '#cfe6e8', off: '#ddd6c8', mask: '#e3ddd0', maskLine: '#c9c1b1',
           kLine: '#a89f8c', lLine: '#5a666b', bLine: '#18262c', dot: '#18262c',
-          ocean: '#245e74', land: '#ece6d9', landHover: '#ddd5c4', edge: '#a99f8b', active: '#0e7c86', activeHover: '#12959f', glow: '#6fc3ca'},
+          ocean: '#245e74', land: '#ece6d9', landHover: '#ddd5c4', landOff: '#8e9995', landOffHover: '#a4aeaa', edge: '#a99f8b', active: '#0e7c86', activeHover: '#12959f', glow: '#6fc3ca'},
   dark:  {sea: '#0e1a2c', todo: '#2d4064', hover: '#3f5f8f', off: '#1b2840', mask: '#18243a', maskLine: '#2a3b5c',
           kLine: '#0c1524', lLine: '#9aabc8', bLine: '#eef3fa', dot: '#0c1524',
-          ocean: '#13233b', land: '#2a3b5c', landHover: '#3a4e74', edge: '#0c1524', active: '#6cc4ff', activeHover: '#a6dcff', glow: '#6cc4ff'}};
+          ocean: '#0a1424', land: '#3d5d90', landHover: '#4e72ab', landOff: '#252d3b', landOffHover: '#323c4e', edge: '#0c1524', active: '#6cc4ff', activeHover: '#a6dcff', glow: '#6cc4ff'}};
 // Straßenkarte bleibt hell, darum dort in beiden Darstellungen dieselben Linienfarben
 const ROADC = {hover: 'rgba(14,124,134,0.28)', off: 'rgba(90,90,90,0.35)', kLine: '#5f7b86', lLine: '#2f4550', bLine: '#18262c', dot: '#18262c'};
 const theme = () => document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
@@ -52,6 +52,8 @@ async function init() {
   countries = [...new Set(catalog.map(c => c.country))];
   renderChips();
   $('chips').onclick = e => { const b = e.target.closest('[data-c]'); if (b) selectCountry(b.dataset.c, true); };
+  // Länder mit offizieller Street-View-Abdeckung (kommen in GeoGuessr vor), Quellen in der Datei
+  try { geoCountries = (await (await fetch('data/geoguessr-coverage.json?v=' + V)).json()).countries; } catch (e) { console.error(e); }
   initGlobe(countries);
   // Kein Land vorgewählt: der Globus dreht sich, bis jemand ein Land anklickt
   globe.jumpTo({center: [-15, 30], zoom: gz(1.6)});
@@ -69,18 +71,37 @@ function applyLang() {
   if (!catalog.length) return;
   renderChips();
   if (country) renderCountry();
+  renderInfo();
   if (ds) { const all = $('selGroup').querySelector('option[value="*"]'); if (all) all.textContent = t('all', {n: regions.length}); showBest(); }
   if (g.ask) $('askName').textContent = t(g.ask);
   if (g.result) renderResult();
 }
 
 // ---------- Hauptmenü: Globus ----------
-let globe = null, spin = true, spinT = 0, globeActive = [];
+let globe = null, spin = true, spinT = 0, globeActive = [], geoCountries = [], infoId = null;
 // Zoomstufe an die Größe des Globus-Bereichs anpassen (Bezug: 900 px), damit er auf dem Handy ganz sichtbar bleibt
 const gz = z => { const el = $('globe'); return Math.max(0, z + Math.log2(Math.min(el.clientWidth, el.clientHeight) / 900)); };
+// Drei Stufen: spielbar (Akzentfarbe), kommt in GeoGuessr vor (helles Land), sonst (gedämpft)
 function landColor(active) {
   const c = PAL[theme()], hov = ['boolean', ['feature-state', 'hover'], false];
-  return ['case', ['in', ['get', 'id'], ['literal', active]], ['case', hov, c.activeHover, c.active], hov, c.landHover, c.land];
+  return ['case', ['in', ['get', 'id'], ['literal', active]], ['case', hov, c.activeHover, c.active],
+    ['in', ['get', 'id'], ['literal', geoCountries]], ['case', hov, c.landHover, c.land],
+    ['case', hov, c.landOffHover, c.landOff]];
+}
+const countryName = p => (lang() === 'en' && p.name_en) || p.name;
+// Nicht spielbares Land: in der Kachel nur zeigen, dass es noch fehlt und ob es in GeoGuessr vorkommt
+function showInfo(p) {
+  infoId = p; country = null;
+  $('pick').hidden = true; $('info').hidden = false;
+  renderInfo();
+}
+function renderInfo() {
+  if (!infoId) return;
+  const geo = geoCountries.includes(infoId.id);
+  $('infoName').textContent = countryName(infoId);
+  $('infoAvail').textContent = t('infoAvail');
+  $('infoGeo').textContent = t(geo ? 'infoGeoYes' : 'infoGeoNo');
+  $('infoGeo').className = 'geo ' + (geo ? 'yes' : 'no');
 }
 // Darstellung gewechselt (Einstellung oder System): Globus umfärben, Karte mit neuen Farben neu aufbauen
 addEventListener('themechange', () => {
@@ -118,10 +139,10 @@ function initGlobe(active) {
   };
   pad(); addEventListener('resize', pad);
   // Leuchten pulsieren lassen und langsam drehen, bis jemand den Globus anfasst
-  let t = 0;
+  let ph = 0;
   const loop = () => {
     if (!$('home').hidden && globe.isStyleLoaded()) {
-      t += 0.04; globe.setPaintProperty('glow', 'line-opacity', 0.55 + 0.35 * Math.sin(t));
+      ph += 0.04; globe.setPaintProperty('glow', 'line-opacity', 0.55 + 0.35 * Math.sin(ph));
       if (spin && !globe.isMoving()) { const c = globe.getCenter(); globe.setCenter([c.lng + 0.08, c.lat]); }
     }
     requestAnimationFrame(loop);
@@ -133,16 +154,15 @@ function initGlobe(active) {
   globe.on('mousemove', 'land', e => {
     const f = e.features[0]; if (hov !== f.id) { if (hov) globe.setFeatureState({source: 'w', id: hov}, {hover: false}); hov = f.id; globe.setFeatureState({source: 'w', id: hov}, {hover: true}); }
     const tip = $('gtip'), ok = active.includes(f.id);
-    const nm = (lang() === 'en' && f.properties.name_en) || f.properties.name;
-    tip.textContent = ok ? nm : t('notAvail', {name: nm}); tip.style.display = 'block';
+    tip.textContent = ok ? countryName(f.properties) : t('notAvail', {name: countryName(f.properties)}); tip.style.display = 'block';
     tip.style.left = e.point.x + 14 + 'px'; tip.style.top = e.point.y + 10 + 'px';
-    globe.getCanvas().style.cursor = ok ? 'pointer' : '';
+    globe.getCanvas().style.cursor = 'pointer';
   });
   globe.on('mouseleave', 'land', () => { if (hov) globe.setFeatureState({source: 'w', id: hov}, {hover: false}); hov = null; $('gtip').style.display = 'none'; globe.getCanvas().style.cursor = ''; });
   globe.on('click', 'land', e => {
     const f = e.features[0];
     if (active.includes(f.id)) selectCountry(f.id, true);
-    else toast(t('notAvailToast', {name: (lang() === 'en' && f.properties.name_en) || f.properties.name}), true, 'gtoast');
+    else { spin = false; showInfo({...f.properties}); globe.easeTo({center: e.lngLat, duration: 900}); }
   });
 }
 function renderCountry() {
@@ -153,7 +173,7 @@ function renderCountry() {
   if (dsMeta) { $('dsTitle').textContent = dsT(dsMeta, 'countryName'); $('grpLabel').textContent = dsT(dsMeta, 'groupLabel') || t('area'); }
 }
 async function selectCountry(id, fly, dsId) {
-  country = id;
+  country = id; infoId = null; $('info').hidden = true;
   renderCountry();
   if (dsId) $('selDs').value = dsId;
   $('pick').hidden = false;

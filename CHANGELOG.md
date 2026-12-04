@@ -9,6 +9,9 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - `main` ist die Version unter https://leonbaumgarten00.github.io/geo-quiz/.
 
 ## 0.7.0 (in Arbeit auf dev)
+- Globus: alle Länder anklickbar; nicht verfügbare Länder zeigen in der Kachel, dass sie noch fehlen und ob sie in GeoGuessr vorkommen
+- Globus: Länder mit offizieller Street-View-Abdeckung (GeoGuessr) heben sich farblich ab, mit Legende; Liste und Quellen in `docs/data/geoguessr-coverage.json`
+- Fehler behoben: Hinweis beim Überfahren nicht verfügbarer Länder auf dem Globus brach ab
 
 ## 0.6.0 – 2026-12-04
 - Neues Design: Logo „geoquiz“ mit Favicon, Schriften Space Grotesk und Inter
