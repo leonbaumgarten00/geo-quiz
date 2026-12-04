@@ -10,6 +10,7 @@ const ROAD_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const ATLAS_STYLE = {version: 8, sources: {}, layers: [{id: 'sea', type: 'background', paint: {'background-color': '#2f6f7e'}}]};
 // Ebenen der Straßenkarte, die für das Quiz nichts bringen, aber Leistung kosten (Gebäude, POIs, Relief …)
 const DROP = /^(building|poi_|road_one_way|aeroway|airport|landuse_(pitch|track|cemetery|hospital|school)|park_outline|natural_earth|.*hatching|road_area_pattern|highway-name-(path|minor)|highway-shield-us|road_shield_us|boundary_|label_country|water_name|tunnel_(path|service|minor))/;
+const V = '6';   // bei Datenänderungen erhöhen, damit Browser keine alte Fassung aus dem Cache nehmen
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
@@ -26,7 +27,7 @@ const state = new Map();   // Roh-ID -> Status (todo/off/ok1…/fail)
 async function init() {
   const st = store.get('gq.style'); if (st) $('optStyle').value = st;
   for (const [k, id] of OPTS) { const v = store.get('gq.' + k); if (v !== null) $(id).checked = v; }
-  catalog = await (await fetch('data/datasets.json')).json();
+  catalog = await (await fetch('data/datasets.json?v=' + V)).json();
   const countries = [...new Map(catalog.map(c => [c.country, c.countryName])).entries()];
   $('chips').innerHTML = countries.map(([id, n]) => `<button class="chip" type="button" data-c="${esc(id)}">${esc(n)}</button>`).join('');
   $('chips').onclick = e => { const b = e.target.closest('[data-c]'); if (b) selectCountry(b.dataset.c, true); };
@@ -42,7 +43,7 @@ function initGlobe(active) {
   globe = new maplibregl.Map({container: 'globe', center: [10, 30], zoom: 1.4, minZoom: 0.8, maxZoom: 5,
     attributionControl: {compact: true, customAttribution: 'Natural Earth'}, dragRotate: false, touchPitch: false,
     style: {version: 8, projection: {type: 'globe'},
-      sources: {w: {type: 'geojson', data: 'data/world.json', promoteId: 'id'}},
+      sources: {w: {type: 'geojson', data: 'data/world.json?v=' + V, promoteId: 'id'}},
       layers: [
         {id: 'ocean', type: 'background', paint: {'background-color': '#0f3d52'}},
         {id: 'land', type: 'fill', source: 'w', paint: {'fill-color': ['case',
@@ -99,7 +100,7 @@ function showHome() {
 async function loadDs(id) {
   if (ds && ds.id === id) { rebuild(); return; }
   dsMeta = catalog.find(c => c.id === id);
-  ds = await (await fetch(dsMeta.file)).json();
+  ds = await (await fetch(dsMeta.file + '?v=' + V)).json();
   rawById = new Map(ds.regions.map(r => [r.id, r]));
   $('dsTitle').textContent = dsMeta.countryName;
   $('grpLabel').textContent = dsMeta.groupLabel || 'Gebiet';
