@@ -8,6 +8,8 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - Erst nach Leons Bestätigung wird `dev` in `main` übernommen, der Zusatz `-dev` entfernt und die Version als Tag `vX.Y.Z` markiert.
 - `main` ist die Version unter https://leonbaumgarten00.github.io/geo-quiz/.
 
+## 0.6.0 (in Arbeit auf dev)
+
 ## 0.5.0 – 2026-12-04
 - Versionsnummer im Hauptmenü und in den Einstellungen
 - Testvorschau von `dev` unter `/dev/` (GitHub-Actions-Workflow)
