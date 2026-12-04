@@ -217,11 +217,18 @@ function initGlobe(active) {
 function renderCountry() {
   const list = catalog.filter(c => c.country === country), cur = $('selDs').value;
   $('pickName').textContent = dsT(list[0], 'countryName');
-  $('selDs').innerHTML = list.map(c => `<option value="${esc(c.id)}">${esc(dsT(c, 'level'))} (${c.count})</option>`).join('');
+  // Spezialebenen (über Verwaltungsgrenzen hinaus, z. B. Vorwahlbereiche) mit ★ und eigener Farbe
+  $('selDs').innerHTML = list.map(c => `<option value="${esc(c.id)}"${c.special ? ' class="sp"' : ''}>${c.special ? '★ ' : ''}${esc(dsT(c, 'level'))} (${c.count})</option>`).join('');
   if (cur && list.some(c => c.id === cur)) $('selDs').value = cur;
-  renderSeg(list);
+  renderSeg(list); markSpecial();
   if (dsMeta) { $('dsTitle').textContent = dsT(dsMeta, 'countryName'); $('grpLabel').textContent = dsT(dsMeta, 'groupLabel') || t('area'); }
   dsLabels();
+}
+function markSpecial() {
+  const c = catalog.find(c => c.id === $('selDs').value), sp = !!(c && c.special);
+  $('selDs').classList.toggle('special', sp);
+  $('dsNote').hidden = !sp;
+  if (sp) $('dsNote').textContent = '★ ' + t('special') + (dsT(c, 'note') ? ' ' + dsT(c, 'note') : '');
 }
 // Texte der Optionen, die je Land anders heißen (z. B. „Provinzgrenzen“ statt „Bundesländergrenzen“):
 // optional in datasets.json unter labels.de / labels.en, sonst der Standardtext aus i18n.js
@@ -292,7 +299,8 @@ function onStyle() {
   }
   // Kachelbereich auf das Land plus Rand begrenzen: weniger Kacheln laden
   const b = ds.bounds, px = (b[2] - b[0]) * 1.4 + 4, py = (b[3] - b[1]) * 0.6 + 2;
-  map.setMaxBounds([[b[0] - px, b[1] - py], [b[2] + px, b[3] + py]]);
+  const cl = (v, m) => Math.max(-m, Math.min(m, v));   // große Länder (USA, Kanada): nicht über Pol und Datumsgrenze hinaus
+  map.setMaxBounds([[cl(b[0] - px, 180), cl(b[1] - py, 85)], [cl(b[2] + px, 180), cl(b[3] + py, 85)]]);
   addLayers();
 }
 function addLayers() {
@@ -550,7 +558,7 @@ function onHover(e) {
 // ---------- Bedienung ----------
 $('pick').onsubmit = e => { e.preventDefault(); start(null, e.submitter); };
 $('bExplore').onclick = explore;
-$('selDs').onchange = () => loadDs($('selDs').value);
+$('selDs').onchange = () => { markSpecial(); loadDs($('selDs').value); };
 $('selGroup').onchange = () => rebuild();
 $('bHome').onclick = showHome; $('bResHome').onclick = showHome;
 const openSettings = () => { $('settings').hidden = false; seg(); };
@@ -583,12 +591,12 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 let lastPt = null;
 // Ebenen als Segmentschalter; das ausgeblendete <select id="selDs"> bleibt die Quelle der Wahrheit
 function renderSeg(list) {
-  $('dsSeg').innerHTML = list.map(c => `<button type="button" data-ds="${esc(c.id)}">${esc(dsT(c, 'level'))}<small>${c.count}</small></button>`).join('') + '<span class="thumb"></span>';
+  $('dsSeg').innerHTML = list.map(c => `<button type="button" data-ds="${esc(c.id)}"${c.special ? ' class="sp"' : ''}>${c.special ? '★ ' : ''}${esc(dsT(c, 'level'))}<small>${c.count}</small></button>`).join('') + '<span class="thumb"></span>';
   seg();
 }
 $('dsSeg').onclick = e => {
   const b = e.target.closest('[data-ds]'); if (!b || b.dataset.ds === $('selDs').value) return;
-  $('selDs').value = b.dataset.ds; seg(); loadDs(b.dataset.ds);
+  $('selDs').value = b.dataset.ds; seg(); markSpecial(); loadDs(b.dataset.ds);
 };
 // gleitende Markierung unter dem gewählten Segment
 function seg() {

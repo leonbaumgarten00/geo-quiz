@@ -41,6 +41,10 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - GeoGuessr-Länderliste neu geprüft (Stand GeoHints 2026-11-26): u. a. Panama, Namibia, Oman, Katar, Libanon, Kosovo, Zypern und Pakistan ergänzt; seltene Länder getrennt unter `rare`
 - Fehler behoben: Beim Erkunden (und „Karte ansehen“ nach einer Runde) war der Name des angeklickten Gebiets hinter der Frageleiste verdeckt. Er steht jetzt groß in der Leiste, darüber Land und Gruppe; Meldungen erscheinen immer unter der Leiste
 - Fehler behoben: Konsolenfehler beim Überfahren der Karte nach einem Wechsel der Ebene
+- Brasilien: Ebene „Bundesstaaten“ (27, Gruppen nach Großregion) und Spezialebene „Vorwahlbereiche (DDD)“ (67 zweistellige Ortsvorwahlen, Gruppen nach Bundesstaat), beide aus den IBGE-Gemeinden zusammengesetzt
+- Argentinien (24 Provinzen, Gruppen nach Region), Peru (26 Regionen inkl. Lima Metropolitana und Callao), USA (50 Staaten und DC, Gruppen nach Census-Region), Kanada (13 Provinzen und Territorien, Gruppen nach Region), Mexiko (32 Bundesstaaten)
+- Spezialebenen, die über die üblichen Verwaltungsgebiete hinausgehen, stehen in der Ebenen-Auswahl mit ★ in Violett und erklären sich in einem Hinweis darunter (`"special": true` und `note` in `datasets.json`)
+- Fehler behoben: Bei sehr großen Ländern (USA, Kanada) blieb die Karte leer, weil der Kartenbereich über den Pol hinausging
 
 ## 0.6.0 – 2026-12-04
 - Neues Design: Logo „geoquiz“ mit Favicon, Schriften Space Grotesk und Inter
