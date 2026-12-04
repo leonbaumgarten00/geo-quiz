@@ -1,0 +1,30 @@
+# Geo-Quiz
+
+Seterra-artiges Klickquiz zum Lernen von Verwaltungseinheiten für GeoGuessr. Start: deutsche Landkreise und kreisfreie Städte (400).
+
+Spielen: https://leonbaumgarten00.github.io/geo-quiz/
+
+## Funktionen
+- Ein Name erscheint, man klickt das passende Gebiet. Fehlklicks zählen, nach 3 Fehlversuchen blinkt die Lösung.
+- Farben: grün = 1. Versuch, gelb = 2., orange = 3., rot = nicht gefunden. Am Ende Trefferquote, Zeit, Fehlerliste und „Fehler üben“.
+- Ganz Deutschland oder einzelne Bundesländer; Bestwerte im Browser (localStorage).
+- Kartenstil „Straßenkarte“ (Vektorkacheln von OpenFreeMap, OpenStreetMap-Daten, Ortsnamen ein-/ausblendbar) oder „Leere Karte“ wie bei Seterra.
+- Option: kreisfreie Städte mit gleichnamigem angrenzenden Landkreis zusammenfassen (24 Paare, z. B. München).
+
+## Aufbau
+- `docs/` ist die App (statisch, kein Build-Schritt; wird von GitHub Pages ausgeliefert). Lokal: `cd docs && python3 -m http.server`.
+- `docs/app.js`: Spiellogik, Karte mit MapLibre GL JS (`docs/vendor/`, BSD-3-Clause).
+- `docs/data/datasets.json`: Liste der Karten. Ein neues Land = neuer Eintrag + neue Datensatzdatei.
+- `docs/data/<id>.json`: `{title, attribution, bounds, merge[], regions[{id,name,type,group,area,c,bbox}], kreise (GeoJSON, properties.id), laender (GeoJSON)}`.
+- `scripts/build_de_kreise.sh` + `scripts/to_quizjson.py`: erzeugen den Datensatz aus den Rohdaten (mapshaper + Python).
+
+## Neues Land hinzufügen (z. B. Indonesien, Kabupaten)
+GeoJSON der Ebene beschaffen (z. B. geoBoundaries ADM2, Lizenz prüfen), Namens- und Gruppenfeld (Provinz) zuordnen,
+mit einem an `to_quizjson.py` angelehnten Skript nach `docs/data/<id>.json` schreiben und in `datasets.json` eintragen.
+
+## Daten & Lizenzen
+- Kreisgrenzen: Verwaltungsgebiete 1:250 000 (VG250), Stand 01.01.2020, © GeoBasis-DE / BKG, Datenlizenz Deutschland – Namensnennung 2.0 (dl-de/by-2-0).
+  Vorvereinfachte Fassung aus github.com/jgehrcke/covid-19-germany-gae (`geodata/DE-counties.geojson`), weiter vereinfacht.
+  Änderung: Eisenach (16056) in den Wartburgkreis (16063) eingegliedert (Gebietsreform 1.7.2021).
+- Hintergrundkarte: OpenFreeMap, © OpenMapTiles, Daten © OpenStreetMap-Mitwirkende (ODbL).
+- MapLibre GL JS: BSD-3-Clause, siehe `docs/vendor/LICENSE.txt`.

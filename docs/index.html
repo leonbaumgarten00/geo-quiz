@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Geo-Quiz: Landkreise</title>
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#f6f3ea,#0f1a1d);--ink:light-dark(#142126,#ecf1ee);--muted:light-dark(#56656a,#9fb0b2);
+  --bar:light-dark(#12313a,#0a1418);--barink:#f4efe2;--sea:#2f6f7e;
+  --ok1:#4caf6a;--ok2:#f5d24b;--ok3:#f09a36;--fail:#d8403a;--acc:#f5d24b;
+  --card:light-dark(#fffdf7,#18262a);--line:light-dark(#d9d1bb,#2c3d42)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column;height:100dvh}
+button,select{font:inherit}
+.top{background:var(--bar);color:var(--barink);display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:10px max(2vw,12px)}
+.top h1{font:600 20px/1.1 "Barlow Semi Condensed",sans-serif;margin:0}
+.top h1 span{color:var(--acc)}
+.stats{display:flex;gap:18px;margin-inline-start:auto;font:600 18px/1 "Barlow Semi Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.stats div{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.stats small{font:500 12px/1 Barlow,sans-serif;opacity:.7}
+.ask{display:flex;align-items:center;gap:12px;padding:10px max(2vw,12px);background:var(--card);border-bottom:1px solid var(--line);min-height:68px}
+.ask .lbl{color:var(--muted);font-size:15px;white-space:nowrap}
+.ask .name{font:700 clamp(24px,4.2vw,38px)/1.05 "Barlow Semi Condensed",sans-serif;text-wrap:balance}
+.ask .grp{color:var(--muted);font-size:14px;white-space:nowrap}
+.ask .sp{flex:1}
+.btn{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-weight:600}
+.btn:hover{border-color:var(--muted)}
+.btn.pri{background:var(--bar);color:var(--barink);border-color:var(--bar)}
+.btn:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--ok3);outline-offset:2px}
+.mapwrap{position:relative;flex:1;background:var(--sea);overflow:hidden}
+#map{position:absolute;inset:0}
+.maplibregl-canvas{cursor:pointer}
+.toast{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:var(--fail);color:#fff;padding:8px 16px;border-radius:8px;font-weight:600;pointer-events:none;opacity:0;transition:opacity .2s;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis;z-index:3}
+.toast.on{opacity:1}.toast.info{background:var(--bar);color:var(--barink)}
+.tip{position:fixed;pointer-events:none;background:var(--bar);color:var(--barink);padding:4px 9px;border-radius:6px;font-size:14px;display:none;z-index:5}
+.panel{position:absolute;inset:0;display:grid;place-items:center;padding:16px;background:#0005;z-index:4}
+.panel[hidden]{display:none}
+.card{background:var(--card);color:var(--ink);border-radius:14px;padding:22px clamp(18px,4vw,30px);width:min(520px,100%);max-height:100%;overflow:auto;box-shadow:0 18px 50px #0006}
+.card h2{font:700 30px/1.05 "Barlow Semi Condensed",sans-serif;margin:0 0 6px}
+.card p{margin:0 0 14px;color:var(--muted)}
+.field{display:flex;flex-direction:column;gap:4px;margin-bottom:12px;font-weight:600}
+select{min-height:44px;font-size:16px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+label.chk{display:flex;gap:10px;align-items:center;min-height:36px;font-weight:500}
+label.chk input{width:20px;height:20px;flex:none;accent-color:var(--bar)}
+label[hidden]{display:none}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.big{display:flex;gap:28px;margin:8px 0 14px}
+.big b{display:block;font:700 clamp(40px,9vw,56px)/1 "Barlow Semi Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.big span{color:var(--muted);font-size:14px}
+.legend{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;align-items:center;font-size:15px}
+.sw{width:18px;height:14px;border-radius:3px;border:1px solid #0003;flex:none}
+.legend .n{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.miss{margin:12px 0 0;padding:0;list-style:none;columns:2;column-gap:18px;font-size:15px}
+.miss li{break-inside:avoid;display:flex;gap:8px;align-items:center}
+.best{font-size:14px;color:var(--muted);margin-top:10px}
+@media(max-width:600px){.top h1{font-size:17px}.stats{gap:12px;font-size:16px}.ask{min-height:60px;gap:8px}.ask .grp,.ask .lbl{display:none}.miss{columns:1}}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Geo-Quiz <span>·</span> <span id="dsTitle" style="color:inherit">Deutschland</span></h1>
+  <div class="stats">
+    <div><span id="sProg">0 / 0</span><small>Gebiete</small></div>
+    <div><span id="sScore">–</span><small>Trefferquote</small></div>
+    <div><span id="sTime">0:00</span><small>Zeit</small></div>
+  </div>
+</header>
+<div class="ask">
+  <span class="lbl">Klicke auf</span>
+  <span class="name" id="askName" aria-live="polite">Karte wird geladen …</span>
+  <span class="grp" id="askGrp"></span>
+  <span class="sp"></span>
+  <button class="btn" id="bMenu" type="button">Neues Spiel</button>
+</div>
+<main class="mapwrap" id="wrap">
+  <div id="map"></div>
+  <div class="toast" id="toast"></div>
+  <section class="panel" id="setup" hidden>
+    <form class="card" id="setupForm">
+      <h2>Neues Spiel</h2>
+      <p>Ein Name erscheint oben, du klickst das passende Gebiet. Nach drei Fehlversuchen blinkt die Lösung rot.</p>
+      <label class="field">Karte<select id="selDs"></select></label>
+      <label class="field">Gebiet<select id="selGroup"></select></label>
+      <label class="field">Kartenstil<select id="optStyle"><option value="road">Straßenkarte (wie GeoGuessr)</option><option value="atlas">Leere Karte (wie Seterra)</option></select></label>
+      <label class="chk"><input type="checkbox" id="optLabels" checked> Ortsnamen anzeigen</label>
+      <label class="chk"><input type="checkbox" id="optMerge"> Kreisfreie Städte mit gleichnamigem Landkreis zusammenfassen (z. B. München)</label>
+      <label class="chk"><input type="checkbox" id="optDots" checked> Kleine Gebiete zusätzlich als Punkt anklickbar</label>
+      <label class="chk"><input type="checkbox" id="optStates" checked> Grenzen der Bundesländer hervorheben</label>
+      <label class="chk"><input type="checkbox" id="optGrp"> Bundesland beim Namen anzeigen</label>
+      <div class="best" id="best"></div>
+      <div class="row"><button class="btn pri" type="submit">Start</button><button class="btn" type="button" id="bExplore">Karte erkunden</button></div>
+    </form>
+  </section>
+  <section class="panel" id="result" hidden>
+    <div class="card">
+      <h2 id="resTitle">Geschafft!</h2>
+      <div class="big"><div><b id="resScore">0 %</b><span>Trefferquote</span></div><div><b id="resTime">0:00</b><span>Zeit</span></div></div>
+      <div class="legend" id="resLegend"></div>
+      <ul class="miss" id="resMiss"></ul>
+      <div class="best" id="resBest"></div>
+      <div class="row"><button class="btn pri" type="button" id="bAgain">Nochmal</button><button class="btn" type="button" id="bMiss">Fehler üben</button><button class="btn" type="button" id="bLook">Karte ansehen</button></div>
+    </div>
+  </section>
+</main>
+<div class="tip" id="tip"></div>
+<script src="vendor/maplibre-gl.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
