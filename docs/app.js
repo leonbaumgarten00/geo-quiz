@@ -11,7 +11,7 @@ const FEED = {
 const PAL = {
   light: {sea: '#bfd9dc', todo: '#f3eee3', hover: '#cfe6e8', off: '#ddd6c8', mask: '#e3ddd0', maskLine: '#c9c1b1',
           kLine: '#a89f8c', lLine: '#5a666b', bLine: '#18262c', dot: '#18262c',
-          ocean: '#c9dfe2', land: '#e6e0d3', landHover: '#d6cfbf', edge: '#b4ab98', active: '#0e7c86', activeHover: '#12959f', glow: '#6fc3ca'},
+          ocean: '#a9cfd6', land: '#ece6d9', landHover: '#ddd5c4', edge: '#a99f8b', active: '#0e7c86', activeHover: '#12959f', glow: '#6fc3ca'},
   dark:  {sea: '#0e1a2c', todo: '#2d4064', hover: '#3f5f8f', off: '#1b2840', mask: '#18243a', maskLine: '#2a3b5c',
           kLine: '#0c1524', lLine: '#9aabc8', bLine: '#eef3fa', dot: '#0c1524',
           ocean: '#13233b', land: '#2a3b5c', landHover: '#3a4e74', edge: '#0c1524', active: '#6cc4ff', activeHover: '#a6dcff', glow: '#6cc4ff'}};
@@ -51,11 +51,13 @@ async function init() {
   initGlobe(countries.map(c => c[0]));
   const last = store.get('gq.ds'), lm = catalog.find(c => c.id === last) || catalog[0];
   await selectCountry(lm.country, false, lm.id);
-  const b = ds.bounds; globe.jumpTo({center: [(b[0] + b[2]) / 2 - 25, (b[1] + b[3]) / 2 - 15], zoom: 1.6});
+  const b = ds.bounds; globe.jumpTo({center: [(b[0] + b[2]) / 2 - 25, (b[1] + b[3]) / 2 - 15], zoom: gz(1.6)});
 }
 
 // ---------- Hauptmenü: Globus ----------
 let globe = null, spin = true, spinT = 0, globeActive = [];
+// Zoomstufe an die Größe des Globus-Bereichs anpassen (Bezug: 900 px), damit er auf dem Handy ganz sichtbar bleibt
+const gz = z => { const el = $('globe'); return Math.max(0, z + Math.log2(Math.min(el.clientWidth, el.clientHeight) / 900)); };
 function landColor(active) {
   const c = PAL[theme()], hov = ['boolean', ['feature-state', 'hover'], false];
   return ['case', ['in', ['get', 'id'], ['literal', active]], ['case', hov, c.activeHover, c.active], hov, c.landHover, c.land];
@@ -73,9 +75,11 @@ addEventListener('themechange', () => {
   if (map) { ready = false; styleReady = false; map.setMaxBounds(null); map.setStyle(styleUrl()); }
 });
 function initGlobe(active) {
-  globe = new maplibregl.Map({container: 'globe', center: [10, 30], zoom: 1.4, minZoom: 0.8, maxZoom: 5,
+  globe = new maplibregl.Map({container: 'globe', center: [10, 30], zoom: 1.4, minZoom: 0, maxZoom: 5,
     attributionControl: {compact: true, customAttribution: 'Natural Earth'}, dragRotate: false, touchPitch: false,
     style: {version: 8, projection: {type: 'globe'},
+      // Atmosphärenschimmer um den Globus, er schwebt vor dem Sternenhimmel (#globe in index.html)
+      sky: {'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 4, 0.8, 6, 0]},
       sources: {w: {type: 'geojson', data: 'data/world.json?v=' + V, promoteId: 'id'}},
       layers: [
         {id: 'ocean', type: 'background', paint: {'background-color': PAL[theme()].ocean}},
@@ -85,6 +89,9 @@ function initGlobe(active) {
           paint: {'line-color': PAL[theme()].glow, 'line-width': 9, 'line-blur': 7, 'line-opacity': 0.8}}]}});
   globeActive = active;
   globe.touchZoomRotate.disableRotation();
+  // Platz für die große Überschrift oben lassen
+  const pad = () => { const h = document.querySelector('.htitle').offsetHeight; if (h) globe.setPadding({top: Math.round(h * 0.8), left: 0, right: 0, bottom: 0}); };
+  pad(); addEventListener('resize', pad);
   // Leuchten pulsieren lassen und langsam drehen, bis jemand den Globus anfasst
   let t = 0;
   const loop = () => {
@@ -120,7 +127,7 @@ async function selectCountry(id, fly, dsId) {
   if (dsId) $('selDs').value = dsId;
   $('pick').hidden = false;
   await loadDs($('selDs').value);
-  if (fly) { spin = false; const b = ds.bounds; globe.flyTo({center: [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], zoom: 3.2, duration: 1600}); }
+  if (fly) { spin = false; const b = ds.bounds; globe.flyTo({center: [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], zoom: gz(3.2), duration: 1600}); }
 }
 function showHome() {
   if (g.mode === 'play') { g.mode = 'paused'; clearInterval(g.timer); }
