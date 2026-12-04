@@ -9,8 +9,8 @@ const COLORS = {ok1: '#4caf6a', ok2: '#f5d24b', ok3: '#f09a36', fail: '#d8403a',
 const ROAD_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const ATLAS_STYLE = {version: 8, sources: {}, layers: [{id: 'sea', type: 'background', paint: {'background-color': '#2f6f7e'}}]};
 // Ebenen der Straßenkarte, die für das Quiz nichts bringen, aber Leistung kosten (Gebäude, POIs, Relief …)
-const DROP = /^(building|poi_|road_one_way|aeroway|airport|landuse_(pitch|track|cemetery|hospital|school)|park_outline|natural_earth|.*hatching|road_area_pattern|highway-name-(path|minor)|highway-shield-us|road_shield_us|boundary_|label_country|water_name|tunnel_(path|service|minor))/;
-const V = '6';   // bei Datenänderungen erhöhen, damit Browser keine alte Fassung aus dem Cache nehmen
+const DROP = /^(building|poi_|road_one_way|aeroway|airport|landuse_(pitch|track|cemetery|hospital|school)|park_outline|natural_earth|.*hatching|road_area_pattern|highway-name-(path|minor)|highway-shield-us|road_shield_us|water_name|tunnel_(path|service|minor))/;
+const V = '7';   // bei Datenänderungen erhöhen, damit Browser keine alte Fassung aus dem Cache nehmen
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
@@ -134,11 +134,9 @@ function onStyle() {
     for (const l of map.getStyle().layers) {
       if (DROP.test(l.id)) { map.removeLayer(l.id); continue; }
       if (l.type !== 'symbol') continue;
-      // Ortsnamen auf Deutsch und nur innerhalb des gespielten Landes
+      // Ortsnamen auf Deutsch
       if (/"name/.test(JSON.stringify(map.getLayoutProperty(l.id, 'text-field')) || ''))
         map.setLayoutProperty(l.id, 'text-field', ['coalesce', ['get', 'name:de'], ['get', 'name']]);
-      const f = map.getFilter(l.id), w = ['within', ds.outline];
-      map.setFilter(l.id, f ? ['all', f, w] : w);
     }
   }
   // Kachelbereich auf das Land plus Rand begrenzen: weniger Kacheln laden
@@ -152,6 +150,7 @@ function addLayers() {
   map.addSource('kreise', {type: 'geojson', data: ds.kreise, promoteId: 'id'});
   map.addSource('laender', {type: 'geojson', data: ds.laender});
   map.addSource('mask', {type: 'geojson', data: ds.mask});
+  map.addSource('border', {type: 'geojson', data: ds.border});
   map.addSource('dots', {type: 'geojson', promoteId: 'id', data: {type: 'FeatureCollection',
     features: ds.regions.filter(r => r.area < 250).map(r => ({type: 'Feature', properties: {id: r.id, area: r.area}, geometry: {type: 'Point', coordinates: r.c}}))}});
   const fs = k => ['feature-state', k];
@@ -161,12 +160,16 @@ function addLayers() {
   const color = ['case', ['boolean', fs('wrong'), false], COLORS.wrong, ['boolean', fs('blink'), false], COLORS.fail,
     ['boolean', fs('hover'), false], ['match', ['coalesce', fs('s'), 'todo'], 'todo', road ? 'rgba(66,133,244,0.25)' : '#d6c48f', fill], fill];
   const before = road ? firstSymbolLayer() : undefined;
-  // Nachbarländer grau überdecken, nur Umrisse bleiben sichtbar
-  map.addLayer({id: 'mask-fill', type: 'fill', source: 'mask', paint: {'fill-color': road ? '#dcdcdc' : '#4f6168', 'fill-antialias': false}}, before);
-  map.addLayer({id: 'mask-line', type: 'line', source: 'mask', paint: {'line-color': road ? '#a3a3a3' : '#7d8e93', 'line-width': 1}}, before);
+  // Leere Karte: Nachbarländer als graue Landfläche (die Straßenkarte zeigt sie selbst)
+  if (!road) {
+    map.addLayer({id: 'mask-fill', type: 'fill', source: 'mask', paint: {'fill-color': '#4f6168', 'fill-antialias': false}});
+    map.addLayer({id: 'mask-line', type: 'line', source: 'mask', paint: {'line-color': '#7d8e93', 'line-width': 1}});
+  }
   map.addLayer({id: 'k-fill', type: 'fill', source: 'kreise', paint: {'fill-color': color, 'fill-opacity': road ? 0.62 : 1}}, before);
   map.addLayer({id: 'k-line', type: 'line', source: 'kreise', paint: {'line-color': road ? '#7b6c8f' : '#8b7b55', 'line-width': road ? 0.9 : 0.7}}, before);
-  map.addLayer({id: 'l-line', type: 'line', source: 'laender', paint: {'line-color': road ? '#4a3d5c' : '#3b301b', 'line-width': 1.8}}, before);
+  // Staatsgrenze deutlich dicker als die Grenzen der Bundesländer
+  map.addLayer({id: 'l-line', type: 'line', source: 'laender', paint: {'line-color': road ? '#4a3d5c' : '#3b301b', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 1.2, 9, 2.2], 'line-dasharray': [3, 1.5]}}, before);
+  map.addLayer({id: 'b-line', type: 'line', source: 'border', layout: {'line-join': 'round'}, paint: {'line-color': road ? '#3a2d4d' : '#2a2112', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 3, 9, 5]}}, before);
   map.addLayer({id: 'd-circle', type: 'circle', source: 'dots', paint: {
     'circle-radius': 5, 'circle-stroke-width': 1.2, 'circle-stroke-color': '#3b301b',
     'circle-opacity': ['match', ['coalesce', fs('s'), 'todo'], 'off', 0, 1], 'circle-stroke-opacity': ['match', ['coalesce', fs('s'), 'todo'], 'off', 0, 1],

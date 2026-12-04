@@ -1,11 +1,11 @@
 """mapshaper-Ausgabe (WGS84) -> Quiz-Datensatz für die App.
 
-Format: {id,title,attribution,bounds,outline,mask,merge:[{city,county,name}],
+Format: {id,title,attribution,bounds,outline,mask,border,merge:[{city,county,name}],
          regions:[{id,name,type,group,area,c:[lon,lat],bbox:[w,s,e,n]}],
          kreise: FeatureCollection (properties.id), laender: FeatureCollection}
 """
 import json, sys, re, collections, os
-kreise, laender, outline, mask, out = sys.argv[1:6]
+kreise, laender, outline, mask, border, out = sys.argv[1:7]
 K = json.load(open(kreise)); L = json.load(open(laender))
 def geom(fn, keep_all=False):
     g = json.load(open(fn))
@@ -62,7 +62,8 @@ data = {"id": "de-kreise", "title": "Deutschland: Landkreise und kreisfreie Stä
         "attribution": "Kreisgrenzen: © GeoBasis-DE / BKG (2020), dl-de/by-2-0, vereinfacht",
         "bounds": [min(xs), min(ys), max(xs), max(ys)],
         "outline": geom(outline),   # vereinfachter Umriss: Ortsnamen nur innerhalb anzeigen
-        "mask": geom(mask, True),         # Nachbarländer, die grau überdeckt werden
+        "mask": geom(mask, True),
+        "border": geom(border),     # Staatsgrenze (dick gezeichnet)         # Nachbarländer, die grau überdeckt werden
         "merge": merge, "regions": regions,
         "kreise": {"type": "FeatureCollection", "features": feats},
         "laender": {"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {}, "geometry": f["geometry"]} for f in L["features"]]}}
