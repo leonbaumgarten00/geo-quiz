@@ -70,7 +70,7 @@ function applyLang() {
   for (const el of document.querySelectorAll('.ver')) el.textContent = t('version', {v: APP_VERSION});
   if (!catalog.length) return;
   renderChips();
-  if (country) renderCountry();
+  if (country) renderCountry(); else dsLabels();
   renderInfo();
   if (ds) { const all = $('selGroup').querySelector('option[value="*"]'); if (all) all.textContent = t('all', {n: regions.length}); showBest(); }
   if (g.ask) $('askName').textContent = t(g.ask);
@@ -171,6 +171,13 @@ function renderCountry() {
   $('selDs').innerHTML = list.map(c => `<option value="${esc(c.id)}">${esc(dsT(c, 'level'))} (${c.count})</option>`).join('');
   if (cur && list.some(c => c.id === cur)) $('selDs').value = cur;
   if (dsMeta) { $('dsTitle').textContent = dsT(dsMeta, 'countryName'); $('grpLabel').textContent = dsT(dsMeta, 'groupLabel') || t('area'); }
+  dsLabels();
+}
+// Texte der Optionen, die je Land anders heißen (z. B. „Provinzgrenzen“ statt „Bundesländergrenzen“):
+// optional in datasets.json unter labels.de / labels.en, sonst der Standardtext aus i18n.js
+function dsLabels() {
+  const own = dsMeta && dsMeta.labels && dsMeta.labels[lang()] || {};
+  for (const k of ['merge', 'states', 'grp']) document.querySelector(`[data-i18n="${k}"]`).textContent = own[k] || t(k);
 }
 async function selectCountry(id, fly, dsId) {
   country = id; infoId = null; $('info').hidden = true;
