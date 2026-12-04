@@ -21,6 +21,7 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - Sprachen Deutsch und Englisch: Knopf mit Landesflagge neben Farbthema und Zahnrad, alle Texte übersetzt (Gebietsnamen bleiben in der Landessprache), Startsprache nach Browsereinstellung
 - Hauptmenü startet ohne vorgewähltes Land
 - Karte lässt oben Platz für die Aufgabenleiste, damit nichts verdeckt wird
+- Schwerer Modus: gefundene Gebiete werden während der Runde nicht dauerhaft markiert (mit Erklärung am i-Symbol)
 
 ## 0.5.0 – 2026-12-04
 - Versionsnummer im Hauptmenü und in den Einstellungen

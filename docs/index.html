@@ -169,6 +169,11 @@ label.chk input:checked::after{transform:translateX(18px)}
   .toast{top:150px}
   .miss{columns:1}
 }
+.info{position:relative;display:inline-grid;place-items:center;width:18px;height:18px;margin-left:6px;border-radius:50%;border:1.5px solid var(--muted);color:var(--muted);font:700 11px/1 Inter,system-ui,sans-serif;font-style:normal;cursor:help;vertical-align:middle}
+.info:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.infotip{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);width:min(280px,70vw);padding:10px 12px;border-radius:10px;background:var(--ink);color:var(--bg);font:400 13px/1.45 Inter,system-ui,sans-serif;text-align:left;box-shadow:0 8px 24px #0004;opacity:0;visibility:hidden;transition:opacity .12s;z-index:30;pointer-events:none}
+.info:hover .infotip,.info:focus .infotip{opacity:1;visibility:visible}
+@media(max-width:600px){.infotip{left:auto;right:-40px;transform:none}}
 @media(prefers-reduced-motion:reduce){.toast,label.chk input,label.chk input::after{transition:none}}
 </style>
 </head>
@@ -227,6 +232,7 @@ label.chk input:checked::after{transform:translateX(18px)}
   <form class="card" id="setForm">
     <h2 data-i18n="settings">Einstellungen</h2>
     <label class="field"><span data-i18n="mapStyle">Kartenstil</span><select id="optStyle"><option value="road" data-i18n="road">Straßenkarte (mit Orten und Straßen)</option><option value="atlas" data-i18n="atlas">Leere Karte (nur Grenzen)</option></select></label>
+    <label class="chk"><input type="checkbox" id="optHard"> <span><span data-i18n="hard">Schwerer Modus</span> <span class="info" tabindex="0" role="img" data-i18n-aria="hardInfo">i<span class="infotip" data-i18n="hardInfo"></span></span></span></label>
     <label class="chk"><input type="checkbox" id="optLabels" checked> <span data-i18n="labels">Ortsnamen anzeigen (Straßenkarte)</span></label>
     <label class="chk"><input type="checkbox" id="optDots" checked> <span data-i18n="dots">Kleine Gebiete zusätzlich als Punkt anklickbar</span></label>
     <label class="chk"><input type="checkbox" id="optStates" checked> <span data-i18n="states">Grenzen der Bundesländer hervorheben</span></label>

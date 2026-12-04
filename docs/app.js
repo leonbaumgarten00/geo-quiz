@@ -35,7 +35,7 @@ const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
-const OPTS = [['labels', 'optLabels'], ['merge', 'optMerge'], ['dots', 'optDots'], ['states', 'optStates'], ['grp', 'optGrp']];
+const OPTS = [['labels', 'optLabels'], ['merge', 'optMerge'], ['dots', 'optDots'], ['states', 'optStates'], ['grp', 'optGrp'], ['hard', 'optHard']];
 
 let countries = [], catalog = [], ds = null, dsMeta = null, map = null, ready = false, styleReady = false, country = null;
 let regions = [], byId = new Map(), members = new Map(), canon = new Map(), rawById = new Map();
@@ -270,7 +270,9 @@ function updateDots() {
 function setFS(raw, obj) { if (!ready) return; map.setFeatureState({source: 'kreise', id: raw}, obj); if (rawById.get(raw).area < 250) map.setFeatureState({source: 'dots', id: raw}, obj); }
 function setCls(id, s) { for (const m of members.get(id)) { state.set(m, s); setFS(m, {s}); } }
 function setFlag(id, flag, on) { for (const m of members.get(id)) setFS(m, {[flag]: on}); }
-function paint() { for (const r of regions) setCls(r.id, !g.scopeSet.has(r.id) ? 'off' : g.res[r.id] || 'todo'); }
+// Schwerer Modus: während der Runde bleiben gefundene Gebiete unmarkiert
+const hidden = () => g.mode === 'play' && g.hard;
+function paint() { for (const r of regions) setCls(r.id, !g.scopeSet.has(r.id) ? 'off' : (!hidden() && g.res[r.id]) || 'todo'); }
 
 // ---------- Gebietsliste (mit/ohne Zusammenfassen) ----------
 function rebuild(keepGroup) {
@@ -297,7 +299,7 @@ function rebuild(keepGroup) {
   g.scope = regions.filter(r => s === '*' || r.group === s).map(r => r.id); g.scopeSet = new Set(g.scope); g.res = {};
   stopHint(); paint(); fit(); showBest(); updateDots();
 }
-const bestKey = () => `gq.best.${ds.id}.${$('selGroup').value}${$('optMerge').checked ? '.m' : ''}`;
+const bestKey = () => `gq.best.${ds.id}.${$('selGroup').value}${$('optMerge').checked ? '.m' : ''}${$('optHard').checked ? '.h' : ''}`;
 
 // ---------- Spiel ----------
 function start(ids) {
@@ -307,6 +309,7 @@ function start(ids) {
   g.key = ids ? '' : bestKey();   // „Fehler üben“ zählt nicht für Bestwerte
   if (!ids) ids = regions.filter(r => sel === '*' || r.group === sel).map(r => r.id);
   g.scope = ids; g.scopeSet = new Set(ids); g.queue = shuffle(ids.slice());
+  g.hard = $('optHard').checked;
   g.res = {}; g.result = null; g.clicks = 0; g.mode = 'play'; g.elapsed = 0; g.t0 = performance.now();
   clearInterval(g.timer); g.timer = setInterval(tick, 250);
   $('result').hidden = true;
@@ -325,11 +328,13 @@ function next() {
   $('askGrp').textContent = $('optGrp').checked ? r.group : '';
 }
 function answer(id) {
-  if (g.mode !== 'play' || !g.scopeSet.has(id) || g.res[id]) return;
+  if (g.mode !== 'play' || !g.scopeSet.has(id) || (g.res[id] && !g.hard)) return;
   g.clicks++;
   if (id === g.cur) {
     const cls = ['ok1', 'ok2', 'ok3'][g.tries] || 'fail';
-    stopHint(); g.res[id] = cls; setCls(id, cls); next();
+    stopHint(); g.res[id] = cls; setCls(id, cls);
+    if (g.hard) setTimeout(() => { if (hidden()) setCls(id, 'todo'); }, 700);   // nur kurz aufleuchten
+    next();
   } else {
     g.tries++;
     setFlag(id, 'wrong', true); setTimeout(() => setFlag(id, 'wrong', false), 650);
@@ -359,7 +364,7 @@ function renderResult() {
 }
 function setAsk(k) { g.ask = k; $('askName').textContent = t(k); }
 function finish() {
-  g.mode = 'done'; clearInterval(g.timer); tick(); $('toast').classList.remove('on');
+  g.mode = 'done'; clearInterval(g.timer); tick(); $('toast').classList.remove('on'); paint();
   const n = g.scope.length, good = g.scope.filter(id => g.res[id] !== 'fail').length;
   const score = Math.round(100 * good / Math.max(g.clicks, 1));
   setAsk('askFinished'); $('askGrp').textContent = '';
@@ -421,8 +426,8 @@ function onClick(e) {
 let hovered = null;
 function onHover(e) {
   const id = regionAt(e.point), tip = $('tip');
-  if (hovered !== id) { if (hovered) setFlag(hovered, 'hover', false); hovered = id; if (id && g.mode === 'play' && !g.res[id] && g.scopeSet.has(id)) setFlag(id, 'hover', true); }
-  const show = id && (g.mode !== 'play' ? g.scopeSet.has(id) : !!g.res[id]);
+  if (hovered !== id) { if (hovered) setFlag(hovered, 'hover', false); hovered = id; if (id && g.mode === 'play' && (!g.res[id] || g.hard) && g.scopeSet.has(id)) setFlag(id, 'hover', true); }
+  const show = id && (g.mode !== 'play' ? g.scopeSet.has(id) : !!g.res[id] && !g.hard);
   if (!show) { tip.style.display = 'none'; return; }
   tip.textContent = byId.get(id).name; tip.style.display = 'block';
   tip.style.left = e.originalEvent.clientX + 14 + 'px'; tip.style.top = e.originalEvent.clientY + 12 + 'px';
@@ -439,6 +444,8 @@ $('bGear').onclick = openSettings; $('bGear2').onclick = openSettings;
 $('setForm').onsubmit = e => { e.preventDefault(); $('settings').hidden = true; };
 $('settings').onclick = e => { if (e.target === $('settings')) $('settings').hidden = true; };
 $('optStyle').onchange = () => { store.set('gq.style', $('optStyle').value); applyOptions(); if (map) { ready = false; styleReady = false; map.setMaxBounds(null); map.setStyle(styleUrl()); } };
+// Info-Symbol in einer Schalterzeile: Tippen zeigt die Erklärung, schaltet aber nicht um
+for (const el of document.querySelectorAll('.info')) el.addEventListener('click', e => { e.preventDefault(); el.focus(); });
 for (const [k, id] of OPTS) $(id).addEventListener('change', () => { store.set('gq.' + k, $(id).checked); applyOptions(); });
 // Farbthema-Knöpfe (Hauptmenü und Spiel): hell ↔ dunkel, die Wahl wird gespeichert und gilt vor der Systemeinstellung
 for (const b of document.querySelectorAll('[data-theme-toggle]')) b.onclick = () => { store.set('gq.theme', theme() === 'dark' ? 'light' : 'dark'); applyTheme(); };
