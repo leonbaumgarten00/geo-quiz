@@ -8,6 +8,21 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - Erst nach Leons Bestätigung wird `dev` in `main` übernommen, der Zusatz `-dev` entfernt und die Version als Tag `vX.Y.Z` markiert.
 - `main` ist die Version unter https://leonbaumgarten00.github.io/geo-quiz/.
 
+## 0.6.0 (in Arbeit auf dev)
+- Neues Design: Logo „geoquiz“ mit Favicon, Schriften Space Grotesk und Inter
+- Helle Darstellung „Papieratlas“ (Papier und Petrol) und dunkle Darstellung „Gletscher“ (Nachtblau und Eisblau), umschaltbar in den Einstellungen (Standard: wie im System)
+- Spielansicht: schwebende Aufgabenleiste mit Statistik über der Karte, Schalter statt Häkchen in den Einstellungen
+- Karten- und Globusfarben passen sich der Darstellung an
+- Hauptmenü: Globus schwebt vor einem Sternenhimmel mit Milchstraße und Sternhaufen (auch in der hellen Darstellung), große Überschrift „geoquiz“
+- App-Logo als Icon im Browser-Tab (SVG und PNG), als Homescreen-Icon (Apple) und im Web-App-Manifest
+- Hauptmenü: Globus über den ganzen Bildschirm, schwebende Kachel nur für das gewählte Land, Erklärtext und Länderauswahl unter dem Logo, dunkleres Meer in der hellen Darstellung
+- Knopf zum Wechseln des Farbthemas (hell/dunkel) neben dem Zahnrad, im Hauptmenü und im Spiel; die Auswahl „Darstellung“ in den Einstellungen entfällt
+- „Kreisfreie Städte zusammenfassen“ jetzt in der Länder-Kachel statt in den allgemeinen Einstellungen
+- Sprachen Deutsch und Englisch: Knopf mit Landesflagge neben Farbthema und Zahnrad, alle Texte übersetzt (Gebietsnamen bleiben in der Landessprache), Startsprache nach Browsereinstellung
+- Hauptmenü startet ohne vorgewähltes Land
+- Karte lässt oben Platz für die Aufgabenleiste, damit nichts verdeckt wird
+- Schwerer Modus: gefundene Gebiete werden während der Runde nicht dauerhaft markiert (mit Erklärung am i-Symbol)
+
 ## 0.5.0 – 2026-12-04
 - Versionsnummer im Hauptmenü und in den Einstellungen
 - Testvorschau von `dev` unter `/dev/` (GitHub-Actions-Workflow)

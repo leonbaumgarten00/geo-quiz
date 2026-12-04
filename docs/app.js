@@ -3,58 +3,120 @@
 // jede Datei enthält regions[], kreise (GeoJSON), laender (GeoJSON), outline, mask, merge[].
 {
 const $ = id => document.getElementById(id);
-const LABEL = {ok1: 'Beim 1. Versuch', ok2: 'Beim 2. Versuch', ok3: 'Beim 3. Versuch', fail: 'Nicht gefunden'};
-const COLORS = {ok1: '#4caf6a', ok2: '#f5d24b', ok3: '#f09a36', fail: '#d8403a', wrong: '#7d1f1b'};
+const LABEL_KEYS = ['ok1', 'ok2', 'ok3', 'fail'];
+// ---------- Sprache (Texte in i18n.js) ----------
+const lang = () => document.documentElement.lang === 'en' ? 'en' : 'de';
+const t = (k, vars = {}) => (I18N[lang()][k] ?? I18N.de[k] ?? k).replace(/\{(\w+)\}/g, (_, v) => vars[v] ?? '');
+// Länderdaten aus datasets.json: Felder wie countryName mit englischer Fassung unter c.en
+const dsT = (c, k) => (lang() === 'en' && c.en && c.en[k]) || c[k];
+// Farben je Darstellung: hell = „Papieratlas“, dunkel = „Gletscher“ (siehe index.html, data-theme)
+const FEED = {
+  light: {ok1: '#2fae82', ok2: '#d9b44a', ok3: '#e07a2e', fail: '#d2453f', wrong: '#8e1f1b'},
+  dark:  {ok1: '#3ccb9a', ok2: '#e8c66a', ok3: '#ee8a3a', fail: '#e04f4f', wrong: '#9e2b2b'}};
+const PAL = {
+  light: {sea: '#bfd9dc', todo: '#f3eee3', hover: '#cfe6e8', off: '#ddd6c8', mask: '#e3ddd0', maskLine: '#c9c1b1',
+          kLine: '#a89f8c', lLine: '#5a666b', bLine: '#18262c', dot: '#18262c',
+          ocean: '#245e74', land: '#ece6d9', landHover: '#ddd5c4', edge: '#a99f8b', active: '#0e7c86', activeHover: '#12959f', glow: '#6fc3ca'},
+  dark:  {sea: '#0e1a2c', todo: '#2d4064', hover: '#3f5f8f', off: '#1b2840', mask: '#18243a', maskLine: '#2a3b5c',
+          kLine: '#0c1524', lLine: '#9aabc8', bLine: '#eef3fa', dot: '#0c1524',
+          ocean: '#13233b', land: '#2a3b5c', landHover: '#3a4e74', edge: '#0c1524', active: '#6cc4ff', activeHover: '#a6dcff', glow: '#6cc4ff'}};
+// Straßenkarte bleibt hell, darum dort in beiden Darstellungen dieselben Linienfarben
+const ROADC = {hover: 'rgba(14,124,134,0.28)', off: 'rgba(90,90,90,0.35)', kLine: '#5f7b86', lLine: '#2f4550', bLine: '#18262c', dot: '#18262c'};
+const theme = () => document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+let COLORS = FEED[theme()];
 // Straßenkarte: OpenFreeMap (OpenStreetMap-Daten, ohne API-Schlüssel)
 const ROAD_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
-const ATLAS_STYLE = {version: 8, sources: {}, layers: [{id: 'sea', type: 'background', paint: {'background-color': '#2f6f7e'}}]};
+const atlasStyle = () => ({version: 8, sources: {}, layers: [{id: 'sea', type: 'background', paint: {'background-color': PAL[theme()].sea}}]});
 // Ebenen der Straßenkarte, die für das Quiz nichts bringen, aber Leistung kosten (Gebäude, POIs, Relief …)
 const DROP = /^(building|poi_|road_one_way|aeroway|airport|landuse_(pitch|track|cemetery|hospital|school)|park_outline|natural_earth|.*hatching|road_area_pattern|highway-name-(path|minor)|highway-shield-us|road_shield_us|water_name|tunnel_(path|service|minor))/;
-const APP_VERSION = '0.5.0';   // siehe CHANGELOG.md; auf dev mit Zusatz „-dev“
+const APP_VERSION = '0.6.0-dev';   // siehe CHANGELOG.md; auf dev mit Zusatz „-dev“
 const V = APP_VERSION;             // Cache-Busting für Datendateien
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
-const OPTS = [['labels', 'optLabels'], ['merge', 'optMerge'], ['dots', 'optDots'], ['states', 'optStates'], ['grp', 'optGrp']];
+const OPTS = [['labels', 'optLabels'], ['merge', 'optMerge'], ['dots', 'optDots'], ['states', 'optStates'], ['grp', 'optGrp'], ['hard', 'optHard']];
 
-let catalog = [], ds = null, dsMeta = null, map = null, ready = false, styleReady = false, country = null;
+let countries = [], catalog = [], ds = null, dsMeta = null, map = null, ready = false, styleReady = false, country = null;
 let regions = [], byId = new Map(), members = new Map(), canon = new Map(), rawById = new Map();
 const g = {mode: 'idle', scope: [], scopeSet: new Set(), queue: [], cur: null, tries: 0, clicks: 0,
-           res: {}, t0: 0, elapsed: 0, timer: 0, key: '', hint: null, lastMiss: []};
+           res: {}, t0: 0, elapsed: 0, timer: 0, key: '', hint: null, lastMiss: [], ask: null, result: null};
 const state = new Map();   // Roh-ID -> Status (todo/off/ok1…/fail)
 
 // ---------- Start ----------
 async function init() {
-  for (const el of document.querySelectorAll('.ver')) el.textContent = 'Version ' + APP_VERSION;
+  applyLang();
   const st = store.get('gq.style'); if (st) $('optStyle').value = st;
   for (const [k, id] of OPTS) { const v = store.get('gq.' + k); if (v !== null) $(id).checked = v; }
   catalog = await (await fetch('data/datasets.json?v=' + V)).json();
-  const countries = [...new Map(catalog.map(c => [c.country, c.countryName])).entries()];
-  $('chips').innerHTML = countries.map(([id, n]) => `<button class="chip" type="button" data-c="${esc(id)}">${esc(n)}</button>`).join('');
+  countries = [...new Set(catalog.map(c => c.country))];
+  renderChips();
   $('chips').onclick = e => { const b = e.target.closest('[data-c]'); if (b) selectCountry(b.dataset.c, true); };
-  initGlobe(countries.map(c => c[0]));
-  const last = store.get('gq.ds'), lm = catalog.find(c => c.id === last) || catalog[0];
-  await selectCountry(lm.country, false, lm.id);
-  const b = ds.bounds; globe.jumpTo({center: [(b[0] + b[2]) / 2 - 25, (b[1] + b[3]) / 2 - 15], zoom: 1.6});
+  initGlobe(countries);
+  // Kein Land vorgewählt: der Globus dreht sich, bis jemand ein Land anklickt
+  globe.jumpTo({center: [-15, 30], zoom: gz(1.6)});
+}
+function renderChips() {
+  $('chips').innerHTML = countries.map(id => `<button class="chip" type="button" data-c="${esc(id)}">${esc(dsT(catalog.find(c => c.country === id), 'countryName'))}</button>`).join('');
+}
+// Alle Texte in der gewählten Sprache setzen (beim Start und beim Umschalten)
+function applyLang() {
+  document.title = t('pageTitle');
+  for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+  for (const el of document.querySelectorAll('[data-i18n-aria]')) el.setAttribute('aria-label', t(el.dataset.i18nAria));
+  for (const el of document.querySelectorAll('[data-i18n-title]')) el.title = t(el.dataset.i18nTitle);
+  for (const el of document.querySelectorAll('.ver')) el.textContent = t('version', {v: APP_VERSION});
+  if (!catalog.length) return;
+  renderChips();
+  if (country) renderCountry();
+  if (ds) { const all = $('selGroup').querySelector('option[value="*"]'); if (all) all.textContent = t('all', {n: regions.length}); showBest(); }
+  if (g.ask) $('askName').textContent = t(g.ask);
+  if (g.result) renderResult();
 }
 
 // ---------- Hauptmenü: Globus ----------
-let globe = null, spin = true, spinT = 0;
+let globe = null, spin = true, spinT = 0, globeActive = [];
+// Zoomstufe an die Größe des Globus-Bereichs anpassen (Bezug: 900 px), damit er auf dem Handy ganz sichtbar bleibt
+const gz = z => { const el = $('globe'); return Math.max(0, z + Math.log2(Math.min(el.clientWidth, el.clientHeight) / 900)); };
+function landColor(active) {
+  const c = PAL[theme()], hov = ['boolean', ['feature-state', 'hover'], false];
+  return ['case', ['in', ['get', 'id'], ['literal', active]], ['case', hov, c.activeHover, c.active], hov, c.landHover, c.land];
+}
+// Darstellung gewechselt (Einstellung oder System): Globus umfärben, Karte mit neuen Farben neu aufbauen
+addEventListener('themechange', () => {
+  COLORS = FEED[theme()];
+  if (globe && globe.isStyleLoaded()) {
+    const c = PAL[theme()];
+    globe.setPaintProperty('ocean', 'background-color', c.ocean);
+    globe.setPaintProperty('land', 'fill-color', landColor(globeActive));
+    globe.setPaintProperty('edge', 'line-color', c.edge);
+    globe.setPaintProperty('glow', 'line-color', c.glow);
+  }
+  if (map) { ready = false; styleReady = false; map.setMaxBounds(null); map.setStyle(styleUrl()); }
+});
 function initGlobe(active) {
-  globe = new maplibregl.Map({container: 'globe', center: [10, 30], zoom: 1.4, minZoom: 0.8, maxZoom: 5,
+  globe = new maplibregl.Map({container: 'globe', center: [10, 30], zoom: 1.4, minZoom: 0, maxZoom: 5,
     attributionControl: {compact: true, customAttribution: 'Natural Earth'}, dragRotate: false, touchPitch: false,
     style: {version: 8, projection: {type: 'globe'},
+      // Atmosphärenschimmer um den Globus, er schwebt vor dem Sternenhimmel (#globe in index.html)
+      sky: {'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 4, 0.8, 6, 0]},
       sources: {w: {type: 'geojson', data: 'data/world.json?v=' + V, promoteId: 'id'}},
       layers: [
-        {id: 'ocean', type: 'background', paint: {'background-color': '#0f3d52'}},
-        {id: 'land', type: 'fill', source: 'w', paint: {'fill-color': ['case',
-          ['in', ['get', 'id'], ['literal', active]], ['case', ['boolean', ['feature-state', 'hover'], false], '#ffe380', '#f5d24b'],
-          ['boolean', ['feature-state', 'hover'], false], '#55626a', '#39444b']}},
-        {id: 'edge', type: 'line', source: 'w', paint: {'line-color': '#1b252b', 'line-width': 0.6}},
+        {id: 'ocean', type: 'background', paint: {'background-color': PAL[theme()].ocean}},
+        {id: 'land', type: 'fill', source: 'w', paint: {'fill-color': landColor(active)}},
+        {id: 'edge', type: 'line', source: 'w', paint: {'line-color': PAL[theme()].edge, 'line-width': 0.6}},
         {id: 'glow', type: 'line', source: 'w', filter: ['in', ['get', 'id'], ['literal', active]],
-          paint: {'line-color': '#ffe27a', 'line-width': 9, 'line-blur': 7, 'line-opacity': 0.8}}]}});
+          paint: {'line-color': PAL[theme()].glow, 'line-width': 9, 'line-blur': 7, 'line-opacity': 0.8}}]}});
+  globeActive = active;
   globe.touchZoomRotate.disableRotation();
+  // Platz für die große Überschrift oben lassen
+  // Platz für Überschrift (oben) und schwebende Länder-Kachel (rechts, nur auf breiten Bildschirmen) lassen
+  const pad = () => {
+    const h = document.querySelector('.htitle').offsetHeight, card = document.querySelector('.hcard');
+    const right = getComputedStyle(card).position === 'absolute' ? card.offsetWidth + 24 : 0;
+    if (h) globe.setPadding({top: h, left: 0, right, bottom: 0});
+  };
+  pad(); addEventListener('resize', pad);
   // Leuchten pulsieren lassen und langsam drehen, bis jemand den Globus anfasst
   let t = 0;
   const loop = () => {
@@ -71,7 +133,8 @@ function initGlobe(active) {
   globe.on('mousemove', 'land', e => {
     const f = e.features[0]; if (hov !== f.id) { if (hov) globe.setFeatureState({source: 'w', id: hov}, {hover: false}); hov = f.id; globe.setFeatureState({source: 'w', id: hov}, {hover: true}); }
     const tip = $('gtip'), ok = active.includes(f.id);
-    tip.textContent = f.properties.name + (ok ? '' : ' (noch nicht verfügbar)'); tip.style.display = 'block';
+    const nm = (lang() === 'en' && f.properties.name_en) || f.properties.name;
+    tip.textContent = ok ? nm : t('notAvail', {name: nm}); tip.style.display = 'block';
     tip.style.left = e.point.x + 14 + 'px'; tip.style.top = e.point.y + 10 + 'px';
     globe.getCanvas().style.cursor = ok ? 'pointer' : '';
   });
@@ -79,18 +142,23 @@ function initGlobe(active) {
   globe.on('click', 'land', e => {
     const f = e.features[0];
     if (active.includes(f.id)) selectCountry(f.id, true);
-    else toast(f.properties.name + ' ist noch nicht verfügbar.', true, 'gtoast');
+    else toast(t('notAvailToast', {name: (lang() === 'en' && f.properties.name_en) || f.properties.name}), true, 'gtoast');
   });
+}
+function renderCountry() {
+  const list = catalog.filter(c => c.country === country), cur = $('selDs').value;
+  $('pickName').textContent = dsT(list[0], 'countryName');
+  $('selDs').innerHTML = list.map(c => `<option value="${esc(c.id)}">${esc(dsT(c, 'level'))} (${c.count})</option>`).join('');
+  if (cur && list.some(c => c.id === cur)) $('selDs').value = cur;
+  if (dsMeta) { $('dsTitle').textContent = dsT(dsMeta, 'countryName'); $('grpLabel').textContent = dsT(dsMeta, 'groupLabel') || t('area'); }
 }
 async function selectCountry(id, fly, dsId) {
   country = id;
-  const list = catalog.filter(c => c.country === id);
-  $('pickName').textContent = list[0].countryName;
-  $('selDs').innerHTML = list.map(c => `<option value="${esc(c.id)}">${esc(c.level)} (${c.count})</option>`).join('');
+  renderCountry();
   if (dsId) $('selDs').value = dsId;
   $('pick').hidden = false;
   await loadDs($('selDs').value);
-  if (fly) { spin = false; const b = ds.bounds; globe.flyTo({center: [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], zoom: 3.2, duration: 1600}); }
+  if (fly) { spin = false; const b = ds.bounds; globe.flyTo({center: [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], zoom: gz(1.6), duration: 1600}); }
 }
 function showHome() {
   if (g.mode === 'play') { g.mode = 'paused'; clearInterval(g.timer); }
@@ -104,14 +172,13 @@ async function loadDs(id) {
   dsMeta = catalog.find(c => c.id === id);
   ds = await (await fetch(dsMeta.file + '?v=' + V)).json();
   rawById = new Map(ds.regions.map(r => [r.id, r]));
-  $('dsTitle').textContent = dsMeta.countryName;
-  $('grpLabel').textContent = dsMeta.groupLabel || 'Gebiet';
+  renderCountry();
   $('optMerge').closest('label').hidden = !(ds.merge && ds.merge.length);
   state.clear(); ready = false; styleReady = false;
   rebuild(store.get('gq.group.' + ds.id));
   if (map) { map.setMaxBounds(null); map.setStyle(styleUrl()); }
 }
-const styleUrl = () => $('optStyle').value === 'road' ? ROAD_STYLE : ATLAS_STYLE;
+const styleUrl = () => $('optStyle').value === 'road' ? ROAD_STYLE : atlasStyle();
 function ensureMap() {
   if (map) return;
   map = new maplibregl.Map({container: 'map', style: styleUrl(), bounds: ds.bounds,
@@ -148,7 +215,7 @@ function onStyle() {
 }
 function addLayers() {
   if (!ds || !styleReady || map.getSource('kreise')) { if (map.getSource('kreise')) applyOptions(); return; }
-  const road = $('optStyle').value === 'road';
+  const road = $('optStyle').value === 'road', c = road ? ROADC : PAL[theme()];
   map.addSource('kreise', {type: 'geojson', data: ds.kreise, promoteId: 'id'});
   map.addSource('laender', {type: 'geojson', data: ds.laender});
   map.addSource('mask', {type: 'geojson', data: ds.mask});
@@ -158,22 +225,22 @@ function addLayers() {
   const fs = k => ['feature-state', k];
   const fill = ['match', ['coalesce', fs('s'), 'todo'],
     'ok1', COLORS.ok1, 'ok2', COLORS.ok2, 'ok3', COLORS.ok3, 'fail', COLORS.fail,
-    'off', road ? 'rgba(90,90,90,0.35)' : '#9e9a8a', road ? 'rgba(0,0,0,0)' : '#eadcb4'];
+    'off', c.off, road ? 'rgba(0,0,0,0)' : c.todo];
   const color = ['case', ['boolean', fs('wrong'), false], COLORS.wrong, ['boolean', fs('blink'), false], COLORS.fail,
-    ['boolean', fs('hover'), false], ['match', ['coalesce', fs('s'), 'todo'], 'todo', road ? 'rgba(66,133,244,0.25)' : '#d6c48f', fill], fill];
+    ['boolean', fs('hover'), false], ['match', ['coalesce', fs('s'), 'todo'], 'todo', c.hover, fill], fill];
   const before = road ? firstSymbolLayer() : undefined;
   // Leere Karte: Nachbarländer als graue Landfläche (die Straßenkarte zeigt sie selbst)
   if (!road) {
-    map.addLayer({id: 'mask-fill', type: 'fill', source: 'mask', paint: {'fill-color': '#4f6168', 'fill-antialias': false}});
-    map.addLayer({id: 'mask-line', type: 'line', source: 'mask', paint: {'line-color': '#7d8e93', 'line-width': 1}});
+    map.addLayer({id: 'mask-fill', type: 'fill', source: 'mask', paint: {'fill-color': c.mask, 'fill-antialias': false}});
+    map.addLayer({id: 'mask-line', type: 'line', source: 'mask', paint: {'line-color': c.maskLine, 'line-width': 1}});
   }
   map.addLayer({id: 'k-fill', type: 'fill', source: 'kreise', paint: {'fill-color': color, 'fill-opacity': road ? 0.62 : 1}}, before);
-  map.addLayer({id: 'k-line', type: 'line', source: 'kreise', paint: {'line-color': road ? '#7b6c8f' : '#8b7b55', 'line-width': road ? 0.9 : 0.7}}, before);
+  map.addLayer({id: 'k-line', type: 'line', source: 'kreise', paint: {'line-color': c.kLine, 'line-width': road ? 0.9 : 0.7}}, before);
   // Staatsgrenze deutlich dicker als die Grenzen der Bundesländer
-  map.addLayer({id: 'l-line', type: 'line', source: 'laender', paint: {'line-color': road ? '#4a3d5c' : '#3b301b', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 1.2, 9, 2.2], 'line-dasharray': [3, 1.5]}}, before);
-  map.addLayer({id: 'b-line', type: 'line', source: 'border', layout: {'line-join': 'round'}, paint: {'line-color': road ? '#3a2d4d' : '#2a2112', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 3, 9, 5]}}, before);
+  map.addLayer({id: 'l-line', type: 'line', source: 'laender', paint: {'line-color': c.lLine, 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 1.2, 9, 2.2], 'line-dasharray': [3, 1.5]}}, before);
+  map.addLayer({id: 'b-line', type: 'line', source: 'border', layout: {'line-join': 'round'}, paint: {'line-color': c.bLine, 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 3, 9, 5]}}, before);
   map.addLayer({id: 'd-circle', type: 'circle', source: 'dots', paint: {
-    'circle-radius': 5, 'circle-stroke-width': 1.2, 'circle-stroke-color': '#3b301b',
+    'circle-radius': 5, 'circle-stroke-width': 1.2, 'circle-stroke-color': c.dot,
     'circle-opacity': ['match', ['coalesce', fs('s'), 'todo'], 'off', 0, 1], 'circle-stroke-opacity': ['match', ['coalesce', fs('s'), 'todo'], 'off', 0, 1],
     'circle-color': ['case', ['boolean', fs('wrong'), false], COLORS.wrong, ['boolean', fs('blink'), false], COLORS.fail,
       ['match', ['coalesce', fs('s'), 'todo'], 'ok1', COLORS.ok1, 'ok2', COLORS.ok2, 'ok3', COLORS.ok3, 'fail', COLORS.fail, '#ffffff']]}});
@@ -203,7 +270,9 @@ function updateDots() {
 function setFS(raw, obj) { if (!ready) return; map.setFeatureState({source: 'kreise', id: raw}, obj); if (rawById.get(raw).area < 250) map.setFeatureState({source: 'dots', id: raw}, obj); }
 function setCls(id, s) { for (const m of members.get(id)) { state.set(m, s); setFS(m, {s}); } }
 function setFlag(id, flag, on) { for (const m of members.get(id)) setFS(m, {[flag]: on}); }
-function paint() { for (const r of regions) setCls(r.id, !g.scopeSet.has(r.id) ? 'off' : g.res[r.id] || 'todo'); }
+// Schwerer Modus: während der Runde bleiben gefundene Gebiete unmarkiert
+const hidden = () => g.mode === 'play' && g.hard;
+function paint() { for (const r of regions) setCls(r.id, !g.scopeSet.has(r.id) ? 'off' : (!hidden() && g.res[r.id]) || 'todo'); }
 
 // ---------- Gebietsliste (mit/ohne Zusammenfassen) ----------
 function rebuild(keepGroup) {
@@ -222,7 +291,7 @@ function rebuild(keepGroup) {
   const groups = [...new Set(regions.map(r => r.group))].sort((a, b) => a.localeCompare(b, 'de'));
   const count = gr => regions.filter(r => r.group === gr).length;
   const prev = keepGroup || $('selGroup').value;
-  $('selGroup').innerHTML = `<option value="*">Alle (${regions.length})</option>` +
+  $('selGroup').innerHTML = `<option value="*">${esc(t('all', {n: regions.length}))}</option>` +
     groups.map(gr => `<option value="${esc(gr)}">${esc(gr)} (${count(gr)})</option>`).join('');
   if (prev && [...$('selGroup').options].some(o => o.value === prev)) $('selGroup').value = prev;
   const s = $('selGroup').value;
@@ -230,7 +299,7 @@ function rebuild(keepGroup) {
   g.scope = regions.filter(r => s === '*' || r.group === s).map(r => r.id); g.scopeSet = new Set(g.scope); g.res = {};
   stopHint(); paint(); fit(); showBest(); updateDots();
 }
-const bestKey = () => `gq.best.${ds.id}.${$('selGroup').value}${$('optMerge').checked ? '.m' : ''}`;
+const bestKey = () => `gq.best.${ds.id}.${$('selGroup').value}${$('optMerge').checked ? '.m' : ''}${$('optHard').checked ? '.h' : ''}`;
 
 // ---------- Spiel ----------
 function start(ids) {
@@ -240,7 +309,8 @@ function start(ids) {
   g.key = ids ? '' : bestKey();   // „Fehler üben“ zählt nicht für Bestwerte
   if (!ids) ids = regions.filter(r => sel === '*' || r.group === sel).map(r => r.id);
   g.scope = ids; g.scopeSet = new Set(ids); g.queue = shuffle(ids.slice());
-  g.res = {}; g.clicks = 0; g.mode = 'play'; g.elapsed = 0; g.t0 = performance.now();
+  g.hard = $('optHard').checked;
+  g.res = {}; g.result = null; g.clicks = 0; g.mode = 'play'; g.elapsed = 0; g.t0 = performance.now();
   clearInterval(g.timer); g.timer = setInterval(tick, 250);
   $('result').hidden = true;
   stopHint(); paint(); map.resize(); fit(); next(); stats();
@@ -248,25 +318,27 @@ function start(ids) {
 function explore() {
   $('home').hidden = true; ensureMap();
   g.mode = 'idle'; clearInterval(g.timer); stopHint(); g.res = {}; paint(); map.resize(); fit();
-  $('askName').textContent = 'Erkunden: Gebiet antippen oder überfahren'; $('askGrp').textContent = '';
+  setAsk('askExplore'); $('askGrp').textContent = '';
 }
 function next() {
   g.cur = g.queue.shift() || null; g.tries = 0;
   if (!g.cur) return finish();
   const r = byId.get(g.cur);
-  $('askName').textContent = r.name;
+  g.ask = null; $('askName').textContent = r.name;
   $('askGrp').textContent = $('optGrp').checked ? r.group : '';
 }
 function answer(id) {
-  if (g.mode !== 'play' || !g.scopeSet.has(id) || g.res[id]) return;
+  if (g.mode !== 'play' || !g.scopeSet.has(id) || (g.res[id] && !g.hard)) return;
   g.clicks++;
   if (id === g.cur) {
     const cls = ['ok1', 'ok2', 'ok3'][g.tries] || 'fail';
-    stopHint(); g.res[id] = cls; setCls(id, cls); next();
+    stopHint(); g.res[id] = cls; setCls(id, cls);
+    if (g.hard) setTimeout(() => { if (hidden()) setCls(id, 'todo'); }, 700);   // nur kurz aufleuchten
+    next();
   } else {
     g.tries++;
     setFlag(id, 'wrong', true); setTimeout(() => setFlag(id, 'wrong', false), 650);
-    toast('Falsch: das ist ' + byId.get(id).name);
+    toast(t('wrong', {name: byId.get(id).name}));
     if (g.tries >= 3 && !g.hint) startHint(g.cur);
   }
   stats();
@@ -278,30 +350,37 @@ function startHint(id) {
   if (!map.getBounds().contains(c)) map.easeTo({center: c});
 }
 function stopHint() { if (!g.hint) return; clearInterval(g.hint.t); setFlag(g.hint.id, 'blink', false); g.hint = null; }
-function finish() {
-  g.mode = 'done'; clearInterval(g.timer); tick(); $('toast').classList.remove('on');
-  const n = g.scope.length, good = g.scope.filter(id => g.res[id] !== 'fail').length;
-  const score = Math.round(100 * good / Math.max(g.clicks, 1));
-  $('askName').textContent = 'Fertig!'; $('askGrp').textContent = '';
-  $('resTitle').textContent = score === 100 ? 'Perfekt!' : score >= 80 ? 'Stark!' : 'Geschafft!';
+// Ergebnis-Karte zeichnen (auch erneut nach einem Sprachwechsel)
+function renderResult() {
+  const {score, miss, best} = g.result;
+  $('resTitle').textContent = t(score === 100 ? 'resPerfect' : score >= 80 ? 'resStrong' : 'resDone');
   $('resScore').textContent = score + ' %'; $('resTime').textContent = fmt(g.elapsed);
   const cnt = k => g.scope.filter(id => g.res[id] === k).length;
-  $('resLegend').innerHTML = Object.keys(LABEL).map(k =>
-    `<span class="sw" style="background:${COLORS[k]}"></span><span>${LABEL[k]}</span><span class="n">${cnt(k)}</span>`).join('');
+  $('resLegend').innerHTML = LABEL_KEYS.map(k =>
+    `<span class="sw" style="background:${COLORS[k]}"></span><span>${esc(t(k))}</span><span class="n">${cnt(k)}</span>`).join('');
+  $('resMiss').innerHTML = miss.map(id => `<li><span class="sw" style="background:${COLORS[g.res[id]]}"></span>${esc(byId.get(id).name)}</li>`).join('');
+  $('bMiss').hidden = !miss.length; $('bMiss').textContent = t('practiseN', {n: miss.length});
+  $('resBest').textContent = !best ? '' : best.kind === 'bestWas' ? t('bestWas', {s: best.b.score, t: fmt(best.b.time)}) : t(best.kind);
+}
+function setAsk(k) { g.ask = k; $('askName').textContent = t(k); }
+function finish() {
+  g.mode = 'done'; clearInterval(g.timer); tick(); $('toast').classList.remove('on'); paint();
+  const n = g.scope.length, good = g.scope.filter(id => g.res[id] !== 'fail').length;
+  const score = Math.round(100 * good / Math.max(g.clicks, 1));
+  setAsk('askFinished'); $('askGrp').textContent = '';
   const order = ['fail', 'ok3', 'ok2'];
   const miss = g.scope.filter(id => g.res[id] !== 'ok1')
     .sort((a, b) => order.indexOf(g.res[a]) - order.indexOf(g.res[b]) || byId.get(a).name.localeCompare(byId.get(b).name, 'de'));
-  $('resMiss').innerHTML = miss.map(id => `<li><span class="sw" style="background:${COLORS[g.res[id]]}"></span>${esc(byId.get(id).name)}</li>`).join('');
-  $('bMiss').hidden = !miss.length; $('bMiss').textContent = `Fehler üben (${miss.length})`;
-  let bestTxt = '';
+  let best = null;
   if (g.key) {
     const b = store.get(g.key);
     const better = !b || score > b.score || score === b.score && g.elapsed < b.time;
     if (better) store.set(g.key, {score, time: g.elapsed, n});
-    bestTxt = better ? (b ? 'Neuer Bestwert!' : 'Erster Durchgang gespeichert.') : `Bestwert: ${b.score} % in ${fmt(b.time)}`;
+    best = better ? {kind: b ? 'newBest' : 'firstRun'} : {kind: 'bestWas', b};
   }
-  $('resBest').textContent = bestTxt;
   g.lastMiss = miss;
+  g.result = {score, miss, best};
+  renderResult();
   $('result').hidden = false;
 }
 
@@ -317,12 +396,18 @@ function stats() {
   $('sScore').textContent = g.clicks ? Math.round(100 * good / g.clicks) + ' %' : '–';
 }
 function tick() { if (g.mode === 'play') g.elapsed = performance.now() - g.t0; $('sTime').textContent = fmt(g.elapsed); }
-function showBest() { if (!ds) return; const b = store.get(bestKey()); $('best').textContent = b ? `Dein Bestwert hier: ${b.score} % in ${fmt(b.time)}` : ''; }
+function showBest() { if (!ds) return; const b = store.get(bestKey()); $('best').textContent = b ? t('bestHere', {s: b.score, t: fmt(b.time)}) : ''; }
+// Abstand zum Kartenrand: oben Platz für die schwebende Aufgabenleiste lassen
+function mapPadding() {
+  const ask = document.querySelector('.ask'), wrap = $('wrap');
+  const top = ask && wrap ? Math.max(0, ask.getBoundingClientRect().bottom - wrap.getBoundingClientRect().top) : 0;
+  return {top: top + 16, bottom: 20, left: 20, right: 20};
+}
 function fit() {
   if (!map || !g.scope.length) return;
   let w = 180, s = 90, e = -180, n = -90;
   for (const id of g.scope) { const b = byId.get(id).bbox; w = Math.min(w, b[0]); s = Math.min(s, b[1]); e = Math.max(e, b[2]); n = Math.max(n, b[3]); }
-  map.fitBounds([w, s, e, n], {padding: 20, duration: 0});
+  map.fitBounds([w, s, e, n], {padding: mapPadding(), duration: 0});
 }
 
 // ---------- Klicks & Hover ----------
@@ -341,8 +426,8 @@ function onClick(e) {
 let hovered = null;
 function onHover(e) {
   const id = regionAt(e.point), tip = $('tip');
-  if (hovered !== id) { if (hovered) setFlag(hovered, 'hover', false); hovered = id; if (id && g.mode === 'play' && !g.res[id] && g.scopeSet.has(id)) setFlag(id, 'hover', true); }
-  const show = id && (g.mode !== 'play' ? g.scopeSet.has(id) : !!g.res[id]);
+  if (hovered !== id) { if (hovered) setFlag(hovered, 'hover', false); hovered = id; if (id && g.mode === 'play' && (!g.res[id] || g.hard) && g.scopeSet.has(id)) setFlag(id, 'hover', true); }
+  const show = id && (g.mode !== 'play' ? g.scopeSet.has(id) : !!g.res[id] && !g.hard);
   if (!show) { tip.style.display = 'none'; return; }
   tip.textContent = byId.get(id).name; tip.style.display = 'block';
   tip.style.left = e.originalEvent.clientX + 14 + 'px'; tip.style.top = e.originalEvent.clientY + 12 + 'px';
@@ -354,16 +439,24 @@ $('bExplore').onclick = explore;
 $('selDs').onchange = () => loadDs($('selDs').value);
 $('selGroup').onchange = () => rebuild();
 $('bHome').onclick = showHome; $('bResHome').onclick = showHome;
-const openSettings = () => { $('setNote').textContent = g.mode === 'play' ? 'Zusammenfassen wirkt ab dem nächsten Spiel.' : ''; $('settings').hidden = false; };
+const openSettings = () => { $('settings').hidden = false; };
 $('bGear').onclick = openSettings; $('bGear2').onclick = openSettings;
 $('setForm').onsubmit = e => { e.preventDefault(); $('settings').hidden = true; };
 $('settings').onclick = e => { if (e.target === $('settings')) $('settings').hidden = true; };
 $('optStyle').onchange = () => { store.set('gq.style', $('optStyle').value); applyOptions(); if (map) { ready = false; styleReady = false; map.setMaxBounds(null); map.setStyle(styleUrl()); } };
+// Info-Symbol in einer Schalterzeile: Tippen zeigt die Erklärung, schaltet aber nicht um
+for (const el of document.querySelectorAll('.info')) el.addEventListener('click', e => { e.preventDefault(); el.focus(); });
 for (const [k, id] of OPTS) $(id).addEventListener('change', () => { store.set('gq.' + k, $(id).checked); applyOptions(); });
-$('optMerge').addEventListener('change', () => { if (g.mode !== 'play') rebuild(); });
+// Farbthema-Knöpfe (Hauptmenü und Spiel): hell ↔ dunkel, die Wahl wird gespeichert und gilt vor der Systemeinstellung
+for (const b of document.querySelectorAll('[data-theme-toggle]')) b.onclick = () => { store.set('gq.theme', theme() === 'dark' ? 'light' : 'dark'); applyTheme(); };
+$('optMerge').addEventListener('change', () => { if (g.mode !== 'play' && ds) rebuild(); });
+// Sprach-Knöpfe (Hauptmenü und Spiel): Deutsch ↔ Englisch, die Flagge zeigt die aktuelle Sprache
+for (const b of document.querySelectorAll('[data-lang-toggle]')) b.onclick = () => {
+  const l = lang() === 'de' ? 'en' : 'de'; store.set('gq.lang', l); document.documentElement.lang = l; applyLang();
+};
 $('bAgain').onclick = () => start();
 $('bMiss').onclick = () => start(g.lastMiss);
-$('bLook').onclick = () => { $('result').hidden = true; $('askName').textContent = 'Ergebnis: Gebiet antippen oder überfahren zeigt den Namen'; };
+$('bLook').onclick = () => { $('result').hidden = true; setAsk('askLook'); };
 addEventListener('keydown', e => { if (e.key === 'Escape') $('settings').hidden = true; });
 
 // ---------- Hilfen ----------
@@ -371,5 +464,5 @@ function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.fl
 function fmt(ms) { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c])); }
 
-init().catch(err => { $('askName').textContent = 'Karte konnte nicht geladen werden.'; console.error(err); });
+init().catch(err => { setAsk('loadErr'); console.error(err); });
 }
