@@ -1,12 +1,12 @@
-# Baut die Website aus beiden Branches: main unter /, dev unter /dev/.
-# Läuft bei Pushes auf main und nach jedem Push auf dev (über den Workflow „Dev-Änderung“),
+# Baut die Website aus drei Branches: main unter /, dev unter /dev/, experimental unter /experimental/.
+# Läuft bei Pushes auf main und nach jedem Push auf dev bzw. experimental (über die Workflows „Dev-Änderung“ und „Experimental-Änderung“),
 # damit die Veröffentlichung immer vom Standard-Branch aus geschieht.
 name: Pages
 on:
   push:
     branches: [main]
   workflow_run:
-    workflows: ["Dev-Änderung"]
+    workflows: ["Dev-Änderung", "Experimental-Änderung"]
     types: [completed]
   workflow_dispatch:
 permissions:
@@ -26,11 +26,15 @@ jobs:
       - uses: actions/checkout@v4
         with: {ref: dev, path: dev}
         continue-on-error: true
+      - uses: actions/checkout@v4
+        with: {ref: experimental, path: experimental}
+        continue-on-error: true
       - name: Seite zusammensetzen
         run: |
           mkdir site
           cp -r main/docs/. site/
           if [ -d dev/docs ]; then mkdir site/dev && cp -r dev/docs/. site/dev/; fi
+          if [ -d experimental/docs ]; then mkdir site/experimental && cp -r experimental/docs/. site/experimental/; fi
           touch site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
