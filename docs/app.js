@@ -88,10 +88,14 @@ function landColor(active) {
     ['in', ['get', 'id'], ['literal', geoCountries]], ['case', hov, c.landHover, c.land],
     ['case', hov, c.landOffHover, c.landOff]];
 }
+// Nur das angewählte Land leuchtet (pulsierender Rand), andere spielbare Länder sind nur farblich abgehoben
+function glowOn(id) {
+  if (globe && globe.getLayer('glow')) globe.setFilter('glow', ['==', ['get', 'id'], id || '']);
+}
 const countryName = p => (lang() === 'en' && p.name_en) || p.name;
 // Nicht spielbares Land: in der Kachel nur zeigen, dass es noch fehlt und ob es in GeoGuessr vorkommt
 function showInfo(p) {
-  infoId = p; country = null;
+  infoId = p; country = null; glowOn(null);
   $('pick').hidden = true; $('info').hidden = false;
   renderInfo();
 }
@@ -126,9 +130,10 @@ function initGlobe(active) {
         {id: 'ocean', type: 'background', paint: {'background-color': PAL[theme()].ocean}},
         {id: 'land', type: 'fill', source: 'w', paint: {'fill-color': landColor(active)}},
         {id: 'edge', type: 'line', source: 'w', paint: {'line-color': PAL[theme()].edge, 'line-width': 0.6}},
-        {id: 'glow', type: 'line', source: 'w', filter: ['in', ['get', 'id'], ['literal', active]],
+        {id: 'glow', type: 'line', source: 'w', filter: ['==', ['get', 'id'], country || ''],
           paint: {'line-color': PAL[theme()].glow, 'line-width': 9, 'line-blur': 7, 'line-opacity': 0.8}}]}});
   globeActive = active;
+  globe.on('load', () => glowOn(country));
   globe.touchZoomRotate.disableRotation();
   // Platz für die große Überschrift oben lassen
   // Platz für Überschrift (oben) und schwebende Länder-Kachel (rechts, nur auf breiten Bildschirmen) lassen
@@ -180,7 +185,7 @@ function dsLabels() {
   for (const k of ['merge', 'states', 'grp']) document.querySelector(`[data-i18n="${k}"]`).textContent = own[k] || t(k);
 }
 async function selectCountry(id, fly, dsId) {
-  country = id; infoId = null; $('info').hidden = true;
+  country = id; infoId = null; $('info').hidden = true; glowOn(id);
   renderCountry();
   if (dsId) $('selDs').value = dsId;
   $('pick').hidden = false;

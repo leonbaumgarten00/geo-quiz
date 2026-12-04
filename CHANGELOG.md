@@ -19,6 +19,7 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - Philippinen: Ebene „Provinzen“ (82 Provinzen und Metro Manila, Gruppen nach den 18 Regionen; Maguindanao del Norte/del Sur seit 2022, Negros Island Region seit 2024, Sulu bei Zamboanga Peninsula seit 2025)
 - Indonesien und Philippinen leuchten auf dem Globus als spielbar
 - Datensätze können in `datasets.json` unter `labels` eigene Texte für „Zusammenfassen“, „Grenzen hervorheben“ und „Gruppe beim Namen“ setzen
+- Globus: nur das angewählte Land leuchtet und pulsiert, die übrigen spielbaren Länder sind nur farblich abgehoben
 
 ## 0.6.0 – 2026-12-04
 - Neues Design: Logo „geoquiz“ mit Favicon, Schriften Space Grotesk und Inter
