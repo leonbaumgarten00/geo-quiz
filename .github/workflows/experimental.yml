@@ -1,0 +1,10 @@
+# Signal für den Pages-Workflow: auf experimental wurde etwas geändert.
+name: Experimental-Änderung
+on:
+  push:
+    branches: [experimental]
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "experimental wurde aktualisiert, Pages baut neu."
