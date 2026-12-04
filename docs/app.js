@@ -113,7 +113,7 @@ function ensureMap() {
   if (map) return;
   map = new maplibregl.Map({container: 'map', style: styleUrl(), bounds: ds.bounds,
     fitBoundsOptions: {padding: 20}, dragRotate: false, pitchWithRotate: false, touchPitch: false,
-    renderWorldCopies: false, maxZoom: 13, attributionControl: {compact: true}});
+    renderWorldCopies: false, maxZoom: 13, attributionControl: {compact: true, customAttribution: ds.attribution}});
   map.touchZoomRotate.disableRotation();
   window.quizMap = map;   // für Tests und Konsole
   map.addControl(new maplibregl.NavigationControl({showCompass: false}), 'bottom-right');

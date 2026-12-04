@@ -7,11 +7,11 @@ Format: {id,title,attribution,bounds,outline,mask,merge:[{city,county,name}],
 import json, sys, re, collections, os
 kreise, laender, outline, mask, out = sys.argv[1:6]
 K = json.load(open(kreise)); L = json.load(open(laender))
-def geom(fn):
+def geom(fn, keep_all=False):
     g = json.load(open(fn))
-    if g["type"] == "FeatureCollection": return g["features"][0]["geometry"]
-    if g["type"] == "GeometryCollection": return g["geometries"][0]
-    return g
+    gs = [f["geometry"] for f in g["features"]] if g["type"] == "FeatureCollection" else g.get("geometries", [g])
+    if not keep_all: return gs[0]
+    return {"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {}, "geometry": x} for x in gs if x]}
 LAENDER = {"01":"Schleswig-Holstein","02":"Hamburg","03":"Niedersachsen","04":"Bremen","05":"Nordrhein-Westfalen",
  "06":"Hessen","07":"Rheinland-Pfalz","08":"Baden-Württemberg","09":"Bayern","10":"Saarland","11":"Berlin",
  "12":"Brandenburg","13":"Mecklenburg-Vorpommern","14":"Sachsen","15":"Sachsen-Anhalt","16":"Thüringen"}
@@ -62,7 +62,7 @@ data = {"id": "de-kreise", "title": "Deutschland: Landkreise und kreisfreie Stä
         "attribution": "Kreisgrenzen: © GeoBasis-DE / BKG (2020), dl-de/by-2-0, vereinfacht",
         "bounds": [min(xs), min(ys), max(xs), max(ys)],
         "outline": geom(outline),   # vereinfachter Umriss: Ortsnamen nur innerhalb anzeigen
-        "mask": geom(mask),         # Nachbarländer, die grau überdeckt werden
+        "mask": geom(mask, True),         # Nachbarländer, die grau überdeckt werden
         "merge": merge, "regions": regions,
         "kreise": {"type": "FeatureCollection", "features": feats},
         "laender": {"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {}, "geometry": f["geometry"]} for f in L["features"]]}}
