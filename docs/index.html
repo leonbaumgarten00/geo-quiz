@@ -306,9 +306,8 @@ label.chk input:checked:active::after{transform:translateX(14px)}
 .legend-g{position:absolute;left:24px;bottom:24px;z-index:2;margin:0;padding:12px 16px;list-style:none;display:flex;flex-direction:column;gap:7px;font-size:12.5px;color:var(--ink2);border-radius:16px}
 .legend-g li{display:flex;align-items:center;gap:9px}
 .legend-g .sw{width:10px;height:10px;border-radius:50%}
-.legend-g .g-active,.g-active{background:#8aa9ff;box-shadow:0 0 10px #8aa9ff!important}.legend-g .g-geo,.g-geo{background:linear-gradient(135deg,#4f7a3a,#a08a5a 60%,#1d4f8f)}.legend-g .g-off,.g-off{background:linear-gradient(135deg,#1b2418,#2a2618 60%,#08142a);opacity:.9}
-.legend-g .night{background:linear-gradient(90deg,#f5d58a 50%,#0a1430 50%)}
-.legend-g small{color:var(--muted);font-variant-numeric:tabular-nums}
+:root:not([data-theme=dark]) .legend-g{--g-active:#4f5bff;--g-geo:#ffffff;--g-off:#c3cada}
+.g-active{background:var(--g-active);box-shadow:0 0 10px var(--g-active)!important}.g-geo{background:var(--g-geo)}.g-off{background:var(--g-off)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{position:relative;min-height:40px;padding:0 16px 0 12px;border-radius:99px;border:0;background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:inset 0 0 0 1px var(--hair2),var(--sh-sm);color:var(--ink);cursor:pointer;font-weight:600;font-size:14px;display:flex;align-items:center;gap:8px;transition:transform .3s var(--spring),box-shadow .3s,background .3s}
 .chip::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--g-active);box-shadow:0 0 10px var(--g-active)}
@@ -446,7 +445,7 @@ html.vt-back::view-transition-old(root){animation:shrink .75s cubic-bezier(.4,0,
   <div class="halo" aria-hidden="true"></div>
   <div id="globe">
     <header class="htitle"><h1 class="logo"><svg class="mark" aria-hidden="true"><use href="#i-mark"/></svg><span>geo<b>quiz</b></span></h1><p class="sub" data-i18n="sub">Geografie lernen für GeoGuessr</p><p class="intro" data-i18n="intro">Lerne Landkreise und Regionen, um sie bei GeoGuessr schneller zu erkennen. Dreh den Globus und wähle ein farbig markiertes Land.</p><div class="chips" id="chips"></div></header>
-    <ul class="legend-g glass" data-i18n-aria="legAria" aria-label="Legende zum Globus"><li><span class="sw g-active"></span><span data-i18n="legActive">Im Quiz spielbar</span></li><li><span class="sw g-geo"></span><span data-i18n="legGeo">Kommt in GeoGuessr vor</span></li><li><span class="sw g-off"></span><span data-i18n="legOff">Nicht in GeoGuessr</span></li><li><span class="sw night"></span><span><span data-i18n="legNight">Tag und Nacht in Echtzeit</span> <small id="utc"></small></span></li></ul><div class="gtip" id="gtip"></div><div class="toast" id="gtoast"></div>
+    <ul class="legend-g glass" data-i18n-aria="legAria" aria-label="Legende zum Globus"><li><span class="sw g-active"></span><span data-i18n="legActive">Im Quiz spielbar</span></li><li><span class="sw g-geo"></span><span data-i18n="legGeo">Kommt in GeoGuessr vor</span></li><li><span class="sw g-off"></span><span data-i18n="legOff">Nicht in GeoGuessr</span></li></ul><div class="gtip" id="gtip"></div><div class="toast" id="gtoast"></div>
   </div>
   <aside class="hcard glass spot" data-i18n-aria="pickAria" aria-label="Land und Spiel wählen">
     <p class="empty" data-i18n="empty">Wähle ein farbig markiertes Land auf dem Globus.</p>

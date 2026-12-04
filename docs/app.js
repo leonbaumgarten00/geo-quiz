@@ -56,8 +56,8 @@ async function init() {
   // Länder mit offizieller Street-View-Abdeckung (kommen in GeoGuessr vor), Quellen in der Datei
   try { geoCountries = (await (await fetch('data/geoguessr-coverage.json?v=' + V)).json()).countries; } catch (e) { console.error(e); }
   initGlobe(countries); initSky();
-  // Kein Land vorgewählt: der Globus dreht sich, bis jemand ein Land anklickt; Start mit Blick auf die Tagseite
-  globe.jumpTo({center: [sunPos().lng - 25, 25], zoom: gz(calm() ? 1.6 : 0.2)});
+  // Kein Land vorgewählt: der Globus dreht sich, bis jemand ein Land anklickt; Start mit Einflug aus der Ferne
+  globe.jumpTo({center: [-15, 30], zoom: gz(calm() ? 1.6 : 0.2)});
 }
 function renderChips() {
   $('chips').innerHTML = countries.map(id => `<button class="chip" type="button" aria-pressed="${id === country}" data-c="${esc(id)}">${esc(dsT(catalog.find(c => c.country === id), 'countryName'))}</button>`).join('');
@@ -82,44 +82,12 @@ function applyLang() {
 let globe = null, spin = true, spinT = 0, globeActive = [], geoCountries = [], infoId = null;
 // Zoomstufe an die Größe des Globus-Bereichs anpassen (Bezug: 900 px), damit er auf dem Handy ganz sichtbar bleibt
 const gz = z => { const el = $('globe'); return Math.max(0, z + Math.log2(Math.min(el.clientWidth, el.clientHeight) / 900)); };
-// Realistischer Globus (Satellitenbild „Blue Marble“ der NASA): Länder werden nur getönt, damit das Bild sichtbar bleibt.
-// Drei Stufen: spielbar (blau getönt), kommt in GeoGuessr vor (natürlich), sonst (abgedunkelt)
+// Drei Stufen: spielbar (Akzentfarbe), kommt in GeoGuessr vor (helles Land), sonst (gedämpft)
 function landColor(active) {
-  const hov = ['boolean', ['feature-state', 'hover'], false];
-  return ['case', ['in', ['get', 'id'], ['literal', active]], ['case', hov, 'rgba(150,180,255,0.7)', 'rgba(120,155,255,0.52)'],
-    ['in', ['get', 'id'], ['literal', geoCountries]], ['case', hov, 'rgba(255,255,255,0.22)', 'rgba(0,0,0,0)'],
-    ['case', hov, 'rgba(2,5,14,0.32)', 'rgba(2,5,14,0.55)']];
-}
-// ---------- Sonnenstand: Tag und Nacht in Echtzeit ----------
-function sunPos(date = new Date()) {
-  const r = Math.PI / 180, d = date / 864e5 + 2440587.5 - 2451545;
-  const g = (357.529 + 0.98560028 * d) * r, q = 280.459 + 0.98564736 * d;
-  const L = (q + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * r, e = (23.439 - 3.6e-7 * d) * r;
-  const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)) / r, dec = Math.asin(Math.sin(e) * Math.sin(L)) / r;
-  const gmst = (18.697374558 + 24.06570982441908 * d) % 24;
-  return {lng: ((ra - gmst * 15) % 360 + 540) % 360 - 180, dec};
-}
-// Gebiet, in dem die Sonne tiefer als h Grad steht, als Polygon (für Dämmerungsstufen 0°, −6°, −12°)
-function nightPoly(h, sun) {
-  const r = Math.PI / 180, sd = Math.sin(sun.dec * r), cd = Math.cos(sun.dec * r), pole = sun.dec > 0 ? -90 : 90, ring = [];
-  const alt = (la, H) => Math.asin(Math.sin(la) * sd + Math.cos(la) * cd * Math.cos(H));
-  for (let lng = -180; lng <= 180; lng += 2) {
-    const H = (lng - sun.lng) * r, a = sd, b = cd * Math.cos(H), R = Math.hypot(a, b), dl = Math.atan2(b, a);
-    const k = Math.asin(Math.max(-1, Math.min(1, Math.sin(h * r) / R)));
-    let lat = [k - dl, Math.PI - k - dl, -Math.PI - k - dl].find(x => Math.abs(x) <= Math.PI / 2 + 1e-9);
-    if (lat === undefined) lat = pole * r;
-    // auf der richtigen Seite? (Sonnenhöhe am Pol muss unter h liegen, sonst ganze Spalte Nacht/Tag)
-    if (Math.abs(alt(lat, H) / r - h) > 1) lat = alt(0, H) / r < h ? -pole * r : pole * r;
-    ring.push([lng, lat / r]);
-  }
-  ring.push([180, pole], [-180, pole], ring[0]);
-  return {type: 'Feature', properties: {}, geometry: {type: 'Polygon', coordinates: [ring]}};
-}
-function updateNight() {
-  if (!globe || !globe.getSource('night')) return;
-  const sun = sunPos();
-  globe.getSource('night').setData({type: 'FeatureCollection', features: [0, -6, -12].map((h, i) => ({...nightPoly(h, sun), properties: {i}}))});
-  const d = new Date(); $('utc').textContent = `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')} UTC`;
+  const c = PAL[theme()], hov = ['boolean', ['feature-state', 'hover'], false];
+  return ['case', ['in', ['get', 'id'], ['literal', active]], ['case', hov, c.activeHover, c.active],
+    ['in', ['get', 'id'], ['literal', geoCountries]], ['case', hov, c.landHover, c.land],
+    ['case', hov, c.landOffHover, c.landOff]];
 }
 // Nur das angewählte Land leuchtet (pulsierender Rand), andere spielbare Länder sind nur farblich abgehoben
 function glowOn(id) {
@@ -144,34 +112,31 @@ function renderInfo() {
 addEventListener('themechange', () => {
   COLORS = FEED[theme()];
   if (globe && globe.isStyleLoaded()) {
+    const c = PAL[theme()];
+    globe.setPaintProperty('ocean', 'background-color', c.ocean);
     globe.setPaintProperty('land', 'fill-color', landColor(globeActive));
+    globe.setPaintProperty('edge', 'line-color', c.edge);
+    globe.setPaintProperty('glow', 'line-color', c.glow);
   }
   if (map) { ready = false; styleReady = false; map.setMaxBounds(null); map.setStyle(styleUrl()); }
 });
 function initGlobe(active) {
   globe = new maplibregl.Map({container: 'globe', center: [10, 30], zoom: 1.4, minZoom: 0, maxZoom: 5,
-    attributionControl: {compact: true, customAttribution: 'Natural Earth · Satellitenbild: NASA Blue Marble'}, dragRotate: false, touchPitch: false,
+    attributionControl: {compact: true, customAttribution: 'Natural Earth'}, dragRotate: false, touchPitch: false,
     style: {version: 8, projection: {type: 'globe'},
       // Atmosphärenschimmer um den Globus, er schwebt vor dem Sternenhimmel (#globe in index.html)
       sky: {'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 4, 0.8, 6, 0]},
-      sources: {w: {type: 'geojson', data: 'data/world.json?v=' + V, promoteId: 'id'},
-        // Satellitenbild als Kacheln (Stufe 0–4) aus NASA Blue Marble, gemeinfrei; erzeugt mit scripts/earth_tiles.py
-        earth: {type: 'raster', tiles: [new URL('tiles/earth/{z}/{x}/{y}.jpg', location.href).href.replace(/%7B/g, '{').replace(/%7D/g, '}')], tileSize: 256, maxzoom: 4},
-        night: {type: 'geojson', data: {type: 'FeatureCollection', features: []}}},
+      sources: {w: {type: 'geojson', data: 'data/world.json?v=' + V, promoteId: 'id'}},
       layers: [
-        {id: 'ocean', type: 'background', paint: {'background-color': '#04122b'}},
-        {id: 'earth', type: 'raster', source: 'earth', paint: {'raster-fade-duration': 400, 'raster-saturation': 0.1, 'raster-contrast': 0.08}},
-        {id: 'land', type: 'fill', source: 'w', paint: {'fill-color': landColor(active), 'fill-antialias': false}},
-        {id: 'edge', type: 'line', source: 'w', paint: {'line-color': 'rgba(255,255,255,0.28)', 'line-width': 0.5}},
-        {id: 'act', type: 'line', source: 'w', filter: ['in', ['get', 'id'], ['literal', active]], paint: {'line-color': '#b9ccff', 'line-width': 1.1, 'line-opacity': 0.9}},
-        // Nachtseite in drei Dämmerungsstufen
-        {id: 'night', type: 'fill', source: 'night', paint: {'fill-color': '#01040d', 'fill-opacity': ['match', ['get', 'i'], 0, 0.42, 1, 0.24, 0.28], 'fill-antialias': false}},
+        {id: 'ocean', type: 'background', paint: {'background-color': PAL[theme()].ocean}},
+        {id: 'land', type: 'fill', source: 'w', paint: {'fill-color': landColor(active)}},
+        {id: 'edge', type: 'line', source: 'w', paint: {'line-color': PAL[theme()].edge, 'line-width': 0.6}},
         {id: 'glow', type: 'line', source: 'w', filter: ['==', ['get', 'id'], country || ''],
-          paint: {'line-color': '#9fb8ff', 'line-width': 9, 'line-blur': 7, 'line-opacity': 0.8}}]}});
+          paint: {'line-color': PAL[theme()].glow, 'line-width': 9, 'line-blur': 7, 'line-opacity': 0.8}}]}});
   globeActive = active;
   globe.on('load', () => {
-    glowOn(country); $('globe').classList.add('ready'); updateNight(); setInterval(updateNight, 60000);
-    // Einflug: aus der Ferne heran, die Tagseite zeigt nach vorn
+    glowOn(country); $('globe').classList.add('ready');
+    // Einflug: aus der Ferne heran
     if (!country && !calm()) { const c = globe.getCenter(); globe.easeTo({center: c, zoom: gz(1.6), duration: 3200, easing: k => 1 - (1 - k) ** 3}); }
   });
   globe.touchZoomRotate.disableRotation();
