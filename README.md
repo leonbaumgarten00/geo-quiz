@@ -1,6 +1,6 @@
 # Geo-Quiz
 
-Seterra-artiges Klickquiz zum Lernen von Verwaltungseinheiten für GeoGuessr. Start: deutsche Landkreise und kreisfreie Städte (400).
+Seterra-artiges Klickquiz zum Lernen von Verwaltungseinheiten für GeoGuessr. Start: Deutschland mit Landkreisen und kreisfreien Städten (400) sowie Bundesländern (16).
 
 Spielen: https://leonbaumgarten00.github.io/geo-quiz/ (Testversion von `dev`: https://leonbaumgarten00.github.io/geo-quiz/dev/)
 
