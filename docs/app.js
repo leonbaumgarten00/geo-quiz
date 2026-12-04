@@ -11,17 +11,18 @@ const t = (k, vars = {}) => (I18N[lang()][k] ?? I18N.de[k] ?? k).replace(/\{(\w+
 const dsT = (c, k) => (lang() === 'en' && c.en && c.en[k]) || c[k];
 // Farben je Darstellung: hell = „Papieratlas“, dunkel = „Gletscher“ (siehe index.html, data-theme)
 const FEED = {
-  light: {ok1: '#2fae82', ok2: '#d9b44a', ok3: '#e07a2e', fail: '#d2453f', wrong: '#8e1f1b'},
-  dark:  {ok1: '#3ccb9a', ok2: '#e8c66a', ok3: '#ee8a3a', fail: '#e04f4f', wrong: '#9e2b2b'}};
+  light: {ok1: '#10b981', ok2: '#f2b33d', ok3: '#f97316', fail: '#f43f5e', wrong: '#9f1239'},
+  dark:  {ok1: '#34d399', ok2: '#f5c451', ok3: '#fb923c', fail: '#fb7185', wrong: '#be123c'}};
+// Experimentelles Design „Aurora“: hell = „Morgenlicht“, dunkel = „Polarnacht“
 const PAL = {
-  light: {sea: '#bfd9dc', todo: '#f3eee3', hover: '#cfe6e8', off: '#ddd6c8', mask: '#e3ddd0', maskLine: '#c9c1b1',
-          kLine: '#a89f8c', lLine: '#5a666b', bLine: '#18262c', dot: '#18262c',
-          ocean: '#245e74', land: '#ece6d9', landHover: '#ddd5c4', landOff: '#8e9995', landOffHover: '#a4aeaa', edge: '#a99f8b', active: '#0e7c86', activeHover: '#12959f', glow: '#6fc3ca'},
-  dark:  {sea: '#0e1a2c', todo: '#2d4064', hover: '#3f5f8f', off: '#1b2840', mask: '#18243a', maskLine: '#2a3b5c',
-          kLine: '#0c1524', lLine: '#9aabc8', bLine: '#eef3fa', dot: '#0c1524',
-          ocean: '#0a1424', land: '#3d5d90', landHover: '#4e72ab', landOff: '#252d3b', landOffHover: '#323c4e', edge: '#0c1524', active: '#6cc4ff', activeHover: '#a6dcff', glow: '#6cc4ff'}};
+  light: {sea: '#d9e3f2', todo: '#fbfcff', hover: '#dde2ff', off: '#e7ecf4', mask: '#eef2f8', maskLine: '#d3dae6',
+          kLine: '#b3bdd0', lLine: '#5b6b86', bLine: '#1e293b', dot: '#1e293b', bGlow: '#4f5bff',
+          ocean: '#b8cbeb', land: '#ffffff', landHover: '#e6e9ff', landOff: '#d3d9e6', landOffHover: '#c5cddd', edge: '#9eaccb', active: '#4f5bff', activeHover: '#7480ff', glow: '#7c83ff'},
+  dark:  {sea: '#060a14', todo: '#1a2442', hover: '#2d3c72', off: '#0e1427', mask: '#0b1120', maskLine: '#18213c',
+          kLine: '#060a14', lLine: '#8d98b8', bLine: '#d3ddff', dot: '#060a14', bGlow: '#7c9dff',
+          ocean: '#0a1224', land: '#2a3a66', landHover: '#3a4f88', landOff: '#151c30', landOffHover: '#1e2742', edge: '#05070d', active: '#8aa9ff', activeHover: '#b4c6ff', glow: '#a78bfa'}};
 // Straßenkarte bleibt hell, darum dort in beiden Darstellungen dieselben Linienfarben
-const ROADC = {hover: 'rgba(14,124,134,0.28)', off: 'rgba(90,90,90,0.35)', kLine: '#5f7b86', lLine: '#2f4550', bLine: '#18262c', dot: '#18262c'};
+const ROADC = {hover: 'rgba(79,91,255,0.26)', off: 'rgba(90,90,100,0.35)', kLine: '#5f6f8a', lLine: '#2f3b55', bLine: '#1e293b', dot: '#1e293b', bGlow: '#4f5bff'};
 const theme = () => document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
 let COLORS = FEED[theme()];
 // Straßenkarte: OpenFreeMap (OpenStreetMap-Daten, ohne API-Schlüssel)
@@ -29,7 +30,7 @@ const ROAD_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const atlasStyle = () => ({version: 8, sources: {}, layers: [{id: 'sea', type: 'background', paint: {'background-color': PAL[theme()].sea}}]});
 // Ebenen der Straßenkarte, die für das Quiz nichts bringen, aber Leistung kosten (Gebäude, POIs, Relief …)
 const DROP = /^(building|poi_|road_one_way|aeroway|airport|landuse_(pitch|track|cemetery|hospital|school)|park_outline|natural_earth|.*hatching|road_area_pattern|highway-name-(path|minor)|highway-shield-us|road_shield_us|water_name|tunnel_(path|service|minor))/;
-const APP_VERSION = '0.7.0-dev';   // siehe CHANGELOG.md; auf dev mit Zusatz „-dev“
+const APP_VERSION = '0.7.0-exp';   // siehe CHANGELOG.md; auf dev mit Zusatz „-dev“, auf experimental „-exp“
 const V = APP_VERSION;             // Cache-Busting für Datendateien
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
@@ -59,7 +60,7 @@ async function init() {
   globe.jumpTo({center: [-15, 30], zoom: gz(1.6)});
 }
 function renderChips() {
-  $('chips').innerHTML = countries.map(id => `<button class="chip" type="button" data-c="${esc(id)}">${esc(dsT(catalog.find(c => c.country === id), 'countryName'))}</button>`).join('');
+  $('chips').innerHTML = countries.map(id => `<button class="chip" type="button" aria-pressed="${id === country}" data-c="${esc(id)}">${esc(dsT(catalog.find(c => c.country === id), 'countryName'))}</button>`).join('');
 }
 // Alle Texte in der gewählten Sprache setzen (beim Start und beim Umschalten)
 function applyLang() {
@@ -97,7 +98,7 @@ const countryName = p => (lang() === 'en' && p.name_en) || p.name;
 function showInfo(p) {
   infoId = p; country = null; glowOn(null);
   $('pick').hidden = true; $('info').hidden = false;
-  renderInfo();
+  renderInfo(); renderChips(); stagger($('info'));
 }
 function renderInfo() {
   if (!infoId) return;
@@ -133,7 +134,7 @@ function initGlobe(active) {
         {id: 'glow', type: 'line', source: 'w', filter: ['==', ['get', 'id'], country || ''],
           paint: {'line-color': PAL[theme()].glow, 'line-width': 9, 'line-blur': 7, 'line-opacity': 0.8}}]}});
   globeActive = active;
-  globe.on('load', () => glowOn(country));
+  globe.on('load', () => { glowOn(country); $('globe').classList.add('ready'); });
   globe.touchZoomRotate.disableRotation();
   // Platz für die große Überschrift oben lassen
   // Platz für Überschrift (oben) und schwebende Länder-Kachel (rechts, nur auf breiten Bildschirmen) lassen
@@ -141,6 +142,10 @@ function initGlobe(active) {
     const h = document.querySelector('.htitle').offsetHeight, card = document.querySelector('.hcard');
     const right = getComputedStyle(card).position === 'absolute' ? card.offsetWidth + 24 : 0;
     if (h) globe.setPadding({top: h, left: 0, right, bottom: 0});
+    // Lichthof hinter den Globus legen (Mitte des freien Bereichs)
+    const el = $('globe'), halo = document.querySelector('.halo');
+    halo.style.setProperty('--hx', (el.clientWidth - right) / 2 + 'px');
+    halo.style.setProperty('--hy', el.offsetTop + h + (el.clientHeight - h) / 2 + 'px');
   };
   pad(); addEventListener('resize', pad);
   // Leuchten pulsieren lassen und langsam drehen, bis jemand den Globus anfasst
@@ -175,6 +180,7 @@ function renderCountry() {
   $('pickName').textContent = dsT(list[0], 'countryName');
   $('selDs').innerHTML = list.map(c => `<option value="${esc(c.id)}">${esc(dsT(c, 'level'))} (${c.count})</option>`).join('');
   if (cur && list.some(c => c.id === cur)) $('selDs').value = cur;
+  renderSeg(list);
   if (dsMeta) { $('dsTitle').textContent = dsT(dsMeta, 'countryName'); $('grpLabel').textContent = dsT(dsMeta, 'groupLabel') || t('area'); }
   dsLabels();
 }
@@ -185,17 +191,21 @@ function dsLabels() {
   for (const k of ['merge', 'states', 'grp']) document.querySelector(`[data-i18n="${k}"]`).textContent = own[k] || t(k);
 }
 async function selectCountry(id, fly, dsId) {
+  const changed = country !== id || $('pick').hidden;
   country = id; infoId = null; $('info').hidden = true; glowOn(id);
-  renderCountry();
+  renderCountry(); renderChips();
   if (dsId) $('selDs').value = dsId;
   $('pick').hidden = false;
+  if (changed) stagger($('pick'));
   await loadDs($('selDs').value);
   if (fly) { spin = false; const b = ds.bounds; globe.flyTo({center: [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], zoom: gz(1.6), duration: 1600}); }
 }
 function showHome() {
   if (g.mode === 'play') { g.mode = 'paused'; clearInterval(g.timer); }
-  stopHint(); $('result').hidden = true; $('home').hidden = false; showBest();
-  globe.resize();
+  transition('vt-back', null, () => {
+    stopHint(); $('result').hidden = true; $('home').hidden = false; showBest();
+    globe.resize();
+  });
 }
 
 // ---------- Datensatz ----------
@@ -204,7 +214,7 @@ async function loadDs(id) {
   dsMeta = catalog.find(c => c.id === id);
   ds = await (await fetch(dsMeta.file + '?v=' + V)).json();
   rawById = new Map(ds.regions.map(r => [r.id, r]));
-  renderCountry();
+  renderCountry(); seg();
   $('optMerge').closest('label').hidden = !(ds.merge && ds.merge.length);
   $('optStates').closest('label').hidden = !ds.laender.features.length;
   state.clear(); ready = false; styleReady = false;
@@ -271,7 +281,9 @@ function addLayers() {
   map.addLayer({id: 'k-line', type: 'line', source: 'kreise', paint: {'line-color': c.kLine, 'line-width': road ? 0.9 : 0.7}}, before);
   // Staatsgrenze deutlich dicker als die Grenzen der Bundesländer
   map.addLayer({id: 'l-line', type: 'line', source: 'laender', paint: {'line-color': c.lLine, 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 1.2, 9, 2.2], 'line-dasharray': [3, 1.5]}}, before);
-  map.addLayer({id: 'b-line', type: 'line', source: 'border', layout: {'line-join': 'round'}, paint: {'line-color': c.bLine, 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 3, 9, 5]}}, before);
+  // weich leuchtender Saum unter der Staatsgrenze
+  map.addLayer({id: 'b-glow', type: 'line', source: 'border', layout: {'line-join': 'round'}, paint: {'line-color': c.bGlow, 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 10, 9, 18], 'line-blur': ['interpolate', ['linear'], ['zoom'], 5, 8, 9, 14], 'line-opacity': road ? 0.25 : 0.45}}, before);
+  map.addLayer({id: 'b-line', type: 'line', source: 'border', layout: {'line-join': 'round'}, paint: {'line-color': c.bLine, 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 2.2, 9, 4]}}, before);
   map.addLayer({id: 'd-circle', type: 'circle', source: 'dots', paint: {
     'circle-radius': 5, 'circle-stroke-width': 1.2, 'circle-stroke-color': c.dot,
     'circle-opacity': ['match', ['coalesce', fs('s'), 'todo'], 'off', 0, 1], 'circle-stroke-opacity': ['match', ['coalesce', fs('s'), 'todo'], 'off', 0, 1],
@@ -337,7 +349,11 @@ function rebuild(keepGroup) {
 const bestKey = () => `gq.best.${ds.id}.${$('selGroup').value}${$('optMerge').checked ? '.m' : ''}${$('optHard').checked ? '.h' : ''}`;
 
 // ---------- Spiel ----------
-function start(ids) {
+function start(ids, from) {
+  if (!$('home').hidden || !$('result').hidden) return transition('vt-circle', from, () => { start2(ids); return mapReady(); });
+  start2(ids);
+}
+function start2(ids) {
   $('home').hidden = true; ensureMap();
   const sel = $('selGroup').value;
   store.set('gq.ds', ds.id); store.set('gq.group.' + ds.id, sel);
@@ -345,12 +361,15 @@ function start(ids) {
   if (!ids) ids = regions.filter(r => sel === '*' || r.group === sel).map(r => r.id);
   g.scope = ids; g.scopeSet = new Set(ids); g.queue = shuffle(ids.slice());
   g.hard = $('optHard').checked;
-  g.res = {}; g.result = null; g.clicks = 0; g.mode = 'play'; g.elapsed = 0; g.t0 = performance.now();
+  g.res = {}; g.result = null; g.clicks = 0; g.streak = 0; streak(); g.mode = 'play'; g.elapsed = 0; g.t0 = performance.now();
   clearInterval(g.timer); g.timer = setInterval(tick, 250);
   $('result').hidden = true;
   stopHint(); paint(); map.resize(); fit(); next(); stats();
 }
-function explore() {
+function explore(e) {
+  transition('vt-circle', e && e.currentTarget, () => { explore2(); return mapReady(); });
+}
+function explore2() {
   $('home').hidden = true; ensureMap();
   g.mode = 'idle'; clearInterval(g.timer); stopHint(); g.res = {}; paint(); map.resize(); fit();
   setAsk('askExplore'); $('askGrp').textContent = '';
@@ -359,7 +378,7 @@ function next() {
   g.cur = g.queue.shift() || null; g.tries = 0;
   if (!g.cur) return finish();
   const r = byId.get(g.cur);
-  g.ask = null; $('askName').textContent = r.name; $('askVerb').hidden = false;
+  g.ask = null; $('askName').textContent = r.name; $('askVerb').hidden = false; enter($('askName'));
   $('askGrp').textContent = $('optGrp').checked ? r.group : '';
 }
 function answer(id) {
@@ -368,12 +387,15 @@ function answer(id) {
   if (id === g.cur) {
     const cls = ['ok1', 'ok2', 'ok3'][g.tries] || 'fail';
     stopHint(); g.res[id] = cls; setCls(id, cls);
+    g.streak = cls === 'ok1' ? (g.streak || 0) + 1 : 0; streak();
+    burst(COLORS[cls], cls === 'ok1' ? 14 : 8);
     if (g.hard) setTimeout(() => { if (hidden()) setCls(id, 'todo'); }, 700);   // nur kurz aufleuchten
     next();
   } else {
     g.tries++;
     setFlag(id, 'wrong', true); setTimeout(() => setFlag(id, 'wrong', false), 650);
     toast(t('wrong', {name: byId.get(id).name}));
+    g.streak = 0; streak(); burst(COLORS.fail, 0); shake();
     if (g.tries >= 3 && !g.hint) startHint(g.cur);
   }
   stats();
@@ -386,16 +408,25 @@ function startHint(id) {
 }
 function stopHint() { if (!g.hint) return; clearInterval(g.hint.t); setFlag(g.hint.id, 'blink', false); g.hint = null; }
 // Ergebnis-Karte zeichnen (auch erneut nach einem Sprachwechsel)
-function renderResult() {
+function renderResult(anim) {
   const {score, miss, best} = g.result;
   $('resTitle').textContent = t(score === 100 ? 'resPerfect' : score >= 80 ? 'resStrong' : 'resDone');
-  $('resScore').textContent = score + ' %'; $('resTime').textContent = fmt(g.elapsed);
+  $('resEyebrow').textContent = t('resOf', {n: g.scope.length, ds: dsT(dsMeta, 'countryName') + ' · ' + dsT(dsMeta, 'level')});
+  $('resTime').textContent = fmt(g.elapsed);
   const cnt = k => g.scope.filter(id => g.res[id] === k).length;
   $('resLegend').innerHTML = LABEL_KEYS.map(k =>
     `<span class="sw" style="background:${COLORS[k]}"></span><span>${esc(t(k))}</span><span class="n">${cnt(k)}</span>`).join('');
-  $('resMiss').innerHTML = miss.map(id => `<li><span class="sw" style="background:${COLORS[g.res[id]]}"></span>${esc(byId.get(id).name)}</li>`).join('');
+  $('resDist').innerHTML = LABEL_KEYS.filter(cnt).map((k, i) => `<i style="flex:${cnt(k)};background:${COLORS[k]};animation-delay:${.3 + i * .12}s"></i>`).join('');
+  $('resMiss').innerHTML = miss.map((id, i) => `<li style="animation-delay:${Math.min(.5 + i * .02, 1.4)}s"><span class="sw" style="background:${COLORS[g.res[id]]}"></span>${esc(byId.get(id).name)}</li>`).join('');
   $('bMiss').hidden = !miss.length; $('bMiss').textContent = t('practiseN', {n: miss.length});
   $('resBest').textContent = !best ? '' : best.kind === 'bestWas' ? t('bestWas', {s: best.b.score, t: fmt(best.b.time)}) : t(best.kind);
+  const ring = $('resRing'), L = 339.3;
+  if (!anim) { $('resScore').textContent = score; ring.style.strokeDashoffset = L * (1 - score / 100); return; }
+  // Ring füllt sich, Zahl zählt hoch; bei 100 % oder neuem Bestwert Konfetti
+  ring.style.transition = 'none'; ring.style.strokeDashoffset = L; ring.getBoundingClientRect(); ring.style.transition = '';
+  requestAnimationFrame(() => { ring.style.strokeDashoffset = L * (1 - score / 100); });
+  countUp($('resScore'), score, 1300);
+  if (score === 100 || (best && best.kind === 'newBest')) setTimeout(confetti, 450);
 }
 function setAsk(k) { g.ask = k; $('askName').textContent = t(k); $('askVerb').hidden = true; }
 function finish() {
@@ -415,8 +446,8 @@ function finish() {
   }
   g.lastMiss = miss;
   g.result = {score, miss, best};
-  renderResult();
   $('result').hidden = false;
+  renderResult(true);
 }
 
 // ---------- Anzeige ----------
@@ -428,10 +459,13 @@ function toast(msg, info, el = 'toast') {
   clearTimeout(toastT[el]); toastT[el] = setTimeout(() => t.classList.remove('on'), 1800);
 }
 function stats() {
-  $('sProg').textContent = `${Object.keys(g.res).length} / ${g.scope.length}`;
+  const done = Object.keys(g.res).length;
+  setNum('sProg', `${done} / ${g.scope.length}`);
   const good = Object.values(g.res).filter(v => v !== 'fail').length;
-  $('sScore').textContent = g.clicks ? Math.round(100 * good / g.clicks) + ' %' : '–';
+  setNum('sScore', g.clicks ? Math.round(100 * good / g.clicks) + ' %' : '–');
+  $('progBar').style.setProperty('--p', g.scope.length ? done / g.scope.length : 0);
 }
+function setNum(id, v) { const el = $(id); if (el.textContent === v) return; el.textContent = v; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
 function tick() { if (g.mode === 'play') g.elapsed = performance.now() - g.t0; $('sTime').textContent = fmt(g.elapsed); }
 function showBest() { if (!ds) return; const b = store.get(bestKey()); $('best').textContent = b ? t('bestHere', {s: b.score, t: fmt(b.time)}) : ''; }
 // Abstand zum Kartenrand: oben Platz für die schwebende Aufgabenleiste lassen
@@ -457,10 +491,11 @@ function regionAt(point) {
 }
 function onClick(e) {
   const id = regionAt(e.point); if (!id) return;
+  lastPt = [e.originalEvent.clientX, e.originalEvent.clientY];
   if (g.mode === 'play') answer(id);
   else if ($('result').hidden) {   // Erkunden/Ergebnis ansehen: Name groß in der Leiste oben, Gruppe darüber
     const r = byId.get(id); g.ask = null;
-    $('askName').textContent = r.name; $('askGrp').textContent = r.group || '';
+    $('askName').textContent = r.name; $('askGrp').textContent = r.group || ''; enter($('askName'));
   }
 }
 let hovered = null;
@@ -474,30 +509,130 @@ function onHover(e) {
 }
 
 // ---------- Bedienung ----------
-$('pick').onsubmit = e => { e.preventDefault(); start(); };
+$('pick').onsubmit = e => { e.preventDefault(); start(null, e.submitter); };
 $('bExplore').onclick = explore;
 $('selDs').onchange = () => loadDs($('selDs').value);
 $('selGroup').onchange = () => rebuild();
 $('bHome').onclick = showHome; $('bResHome').onclick = showHome;
-const openSettings = () => { $('settings').hidden = false; };
+const openSettings = () => { $('settings').hidden = false; seg(); };
+const closeSettings = () => { $('settings').hidden = true; };
+$('bSetClose').onclick = closeSettings;
 $('bGear').onclick = openSettings; $('bGear2').onclick = openSettings;
-$('setForm').onsubmit = e => { e.preventDefault(); $('settings').hidden = true; };
-$('settings').onclick = e => { if (e.target === $('settings')) $('settings').hidden = true; };
+$('setForm').onsubmit = e => { e.preventDefault(); closeSettings(); };
+$('settings').onclick = e => { if (e.target === $('settings')) closeSettings(); };
 $('optStyle').onchange = () => { store.set('gq.style', $('optStyle').value); applyOptions(); if (map) { ready = false; styleReady = false; map.setMaxBounds(null); map.setStyle(styleUrl()); } };
 // Info-Symbol in einer Schalterzeile: Tippen zeigt die Erklärung, schaltet aber nicht um
 for (const el of document.querySelectorAll('.info')) el.addEventListener('click', e => { e.preventDefault(); el.focus(); });
 for (const [k, id] of OPTS) $(id).addEventListener('change', () => { store.set('gq.' + k, $(id).checked); applyOptions(); });
 // Farbthema-Knöpfe (Hauptmenü und Spiel): hell ↔ dunkel, die Wahl wird gespeichert und gilt vor der Systemeinstellung
-for (const b of document.querySelectorAll('[data-theme-toggle]')) b.onclick = () => { store.set('gq.theme', theme() === 'dark' ? 'light' : 'dark'); applyTheme(); };
+for (const b of document.querySelectorAll('[data-theme-toggle]')) b.onclick = () => setTheme(theme() === 'dark' ? 'light' : 'dark', b);
+// Darstellung in den Einstellungen: System, Hell, Dunkel
+$('themeSeg').onclick = e => { const b = e.target.closest('[data-pref]'); if (b) setTheme(b.dataset.pref, b); };
+function setTheme(p, from) { transition('vt-circle', from, () => { store.set('gq.theme', p); applyTheme(); seg(); }); }
 $('optMerge').addEventListener('change', () => { if (g.mode !== 'play' && ds) rebuild(); });
 // Sprach-Knöpfe (Hauptmenü und Spiel): Deutsch ↔ Englisch, die Flagge zeigt die aktuelle Sprache
 for (const b of document.querySelectorAll('[data-lang-toggle]')) b.onclick = () => {
   const l = lang() === 'de' ? 'en' : 'de'; store.set('gq.lang', l); document.documentElement.lang = l; applyLang();
 };
-$('bAgain').onclick = () => start();
-$('bMiss').onclick = () => start(g.lastMiss);
+$('bAgain').onclick = e => start(null, e.currentTarget);
+$('bMiss').onclick = e => start(g.lastMiss, e.currentTarget);
 $('bLook').onclick = () => { $('result').hidden = true; setAsk('askLook'); };
-addEventListener('keydown', e => { if (e.key === 'Escape') $('settings').hidden = true; });
+addEventListener('keydown', e => { if (e.key === 'Escape') closeSettings(); });
+
+// ---------- Bewegung & Effekte (experimentelles Design) ----------
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+let lastPt = null;
+// Ebenen als Segmentschalter; das ausgeblendete <select id="selDs"> bleibt die Quelle der Wahrheit
+function renderSeg(list) {
+  $('dsSeg').innerHTML = list.map(c => `<button type="button" data-ds="${esc(c.id)}">${esc(dsT(c, 'level'))}<small>${c.count}</small></button>`).join('') + '<span class="thumb"></span>';
+  seg();
+}
+$('dsSeg').onclick = e => {
+  const b = e.target.closest('[data-ds]'); if (!b || b.dataset.ds === $('selDs').value) return;
+  $('selDs').value = b.dataset.ds; seg(); loadDs(b.dataset.ds);
+};
+// gleitende Markierung unter dem gewählten Segment
+function seg() {
+  const pick = {dsSeg: b => b.dataset.ds === $('selDs').value, themeSeg: b => b.dataset.pref === (document.documentElement.dataset.pref || 'system')};
+  for (const [id, is] of Object.entries(pick)) {
+    const box = $(id); if (!box) continue;
+    let th = box.querySelector('.thumb'); if (!th) { th = document.createElement('span'); th.className = 'thumb'; box.append(th); }
+    let on = null;
+    for (const b of box.querySelectorAll('button')) { const y = is(b); b.setAttribute('aria-pressed', y); if (y) on = b; }
+    th.style.opacity = on ? 1 : 0;
+    if (on && on.offsetWidth) Object.assign(th.style, {left: on.offsetLeft + 'px', top: on.offsetTop + 'px', width: on.offsetWidth + 'px', height: on.offsetHeight + 'px'});
+  }
+}
+addEventListener('resize', seg);
+// Inhalt einer Kachel gestaffelt einblenden
+function stagger(el) { el.classList.remove('stag'); void el.offsetWidth; el.classList.add('stag'); }
+// Ansichtswechsel mit View Transitions: Kreisblende aus dem geklickten Knopf, zurück mit Zoom-Blende
+function transition(cls, from, fn) {
+  if (!document.startViewTransition || calm()) { fn(); return; }
+  const root = document.documentElement, r = from && from.getBoundingClientRect && from.getBoundingClientRect();
+  root.style.setProperty('--vx', r ? r.left + r.width / 2 + 'px' : '50%');
+  root.style.setProperty('--vy', r ? r.top + r.height / 2 + 'px' : '50%');
+  root.classList.add(cls);
+  const vt = document.startViewTransition(fn);
+  vt.finished.finally(() => root.classList.remove(cls));
+}
+// kurz warten, bis die Karte gezeichnet ist, damit die Blende nicht auf eine leere Fläche öffnet
+const mapReady = () => new Promise(res => { if (!map) return res(); map.once('idle', res); setTimeout(res, 650); });
+function enter(el) {
+  if (calm() || !el.animate) return;
+  el.animate([{opacity: 0, transform: 'translateY(12px)', filter: 'blur(8px)'}, {opacity: 1, transform: 'none', filter: 'blur(0)'}],
+    {duration: 480, easing: 'cubic-bezier(.16,1,.3,1)'});
+}
+function streak() {
+  const el = $('streak'), n = g.streak || 0;
+  el.hidden = n < 3; if (n < 3) return;
+  el.title = t('streak', {n});
+  el.innerHTML = `<svg aria-hidden="true"><use href="#i-flame"/></svg>${n}`;
+  el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+}
+function shake() { const a = document.querySelector('.ask'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake'); }
+// Ring und Funken an der Klickstelle
+function burst(color, n) {
+  if (!lastPt || calm()) return;
+  const [x, y] = lastPt, add = cls => { const d = document.createElement('i'); d.className = cls; d.style.cssText = `left:${x}px;top:${y}px;--c:${color}`; document.body.append(d); return d; };
+  const ring = add('ring'); setTimeout(() => ring.remove(), 750);
+  for (let i = 0; i < n; i++) {
+    const sp = add('spark'), a = Math.PI * 2 * i / n + Math.random() * .4, d = 26 + Math.random() * 34;
+    sp.animate([{transform: 'translate(0,0) scale(1)', opacity: 1}, {transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) scale(.2)`, opacity: 0}],
+      {duration: 600 + Math.random() * 300, easing: 'cubic-bezier(.16,1,.3,1)'}).onfinish = () => sp.remove();
+  }
+}
+function countUp(el, to, ms) {
+  if (calm()) { el.textContent = to; return; }
+  const t0 = performance.now();
+  const step = now => { const k = Math.min(1, (now - t0) / ms), e = 1 - (1 - k) ** 4; el.textContent = Math.round(to * e); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+function confetti() {
+  if (calm()) return;
+  const c = document.createElement('canvas'), dpr = Math.min(devicePixelRatio || 1, 2);
+  c.className = 'confetti'; c.width = innerWidth * dpr; c.height = innerHeight * dpr; document.body.append(c);
+  const x = c.getContext('2d'), cols = ['#22d3ee', '#4f5bff', '#a855f7', '#34d399', '#f5c451', '#fb7185'];
+  const ps = Array.from({length: 160}, () => ({x: innerWidth / 2 + (Math.random() - .5) * 200, y: innerHeight * .45, vx: (Math.random() - .5) * 16, vy: -Math.random() * 16 - 4,
+    r: Math.random() * Math.PI, vr: (Math.random() - .5) * .3, w: 6 + Math.random() * 6, h: 3 + Math.random() * 4, c: cols[Math.random() * cols.length | 0]}));
+  const t0 = performance.now();
+  const step = now => {
+    const k = (now - t0) / 2600; x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, innerWidth, innerHeight);
+    for (const p of ps) { p.vy += .38; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.r += p.vr; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.globalAlpha = Math.max(0, 1 - k); x.fillStyle = p.c; x.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); x.restore(); }
+    if (k < 1) requestAnimationFrame(step); else c.remove();
+  };
+  requestAnimationFrame(step);
+}
+// Lichtkegel auf Glasflächen folgt dem Zeiger; im Hauptmenü leichte Parallaxe für Himmel und Sterne
+let parRaf = 0;
+addEventListener('pointermove', e => {
+  const el = e.target.closest && e.target.closest('.spot');
+  if (el) { const r = el.getBoundingClientRect(); el.style.setProperty('--mx', e.clientX - r.left + 'px'); el.style.setProperty('--my', e.clientY - r.top + 'px'); }
+  if (!$('home').hidden && !parRaf && !calm()) parRaf = requestAnimationFrame(() => {
+    parRaf = 0; const h = $('home');
+    h.style.setProperty('--px', (e.clientX / innerWidth - .5) * 2); h.style.setProperty('--py', (e.clientY / innerHeight - .5) * 2);
+  });
+}, {passive: true});
 
 // ---------- Hilfen ----------
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }

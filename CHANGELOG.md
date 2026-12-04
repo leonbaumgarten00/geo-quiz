@@ -8,6 +8,19 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - Erst nach Leons Bestätigung wird `dev` in `main` übernommen, der Zusatz `-dev` entfernt und die Version als Tag `vX.Y.Z` markiert.
 - `main` ist die Version unter https://leonbaumgarten00.github.io/geo-quiz/.
 
+## Experimentell: Design „Aurora“ (Branch `experimental`, Version `-exp`)
+- Völlig neue Oberfläche zum Ausprobieren, nicht für `dev`/`main` freigegeben
+- Glasflächen mit Unschärfe und Lichtkante, Lichtkegel folgt dem Mauszeiger
+- Hauptmenü: wabernder Polarlicht-Himmel (dunkel) bzw. Morgenhimmel (hell), Parallaxe, Lichthof hinter dem Globus, gestaffelter Einstieg
+- Schriften Geist und Geist Mono; Logo mit Farbverlauf
+- Ebenen als Segmentschalter mit gleitender Markierung; Länder-Chips zeigen das gewählte Land
+- Übergänge: Kreisblende aus dem Startknopf ins Spiel und beim Wechsel der Darstellung, Zoom-Blende zurück ins Hauptmenü
+- Spiel: Aufgabenleiste mit Fortschrittslinie, neue Frage gleitet herein, Ring und Funken an der Klickstelle, Wackeln bei Fehlern, Serie ab drei Treffern beim ersten Versuch
+- Leuchtender Saum an der Staatsgrenze, neue Kartenfarben für hell und dunkel
+- Ergebnis: Trefferquote als Ring, der sich füllt, Verteilung als Balken, Konfetti bei 100 % oder neuem Bestwert
+- Einstellungen als Schublade (Handy: von unten) mit Wahl System/Hell/Dunkel
+- Respektiert „Bewegung reduzieren“ des Systems
+
 ## 0.7.0 (in Arbeit auf dev)
 - Globus: alle Länder anklickbar; nicht verfügbare Länder zeigen in der Kachel, dass sie noch fehlen und ob sie in GeoGuessr vorkommen
 - Globus: Länder mit offizieller Street-View-Abdeckung (GeoGuessr) heben sich farblich ab, mit Legende; Liste und Quellen in `docs/data/geoguessr-coverage.json`

@@ -2,17 +2,17 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>geoquiz: Landkreise lernen</title>
 <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
 <link rel="icon" href="favicon-32.png?v=2" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#0e7c86">
+<meta name="theme-color" content="#05070d">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..800&family=Geist+Mono:wght@400..600&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
 <script>
 // Darstellung vor dem ersten Zeichnen setzen: gespeicherte Wahl (system/light/dark) oder Systemeinstellung
 (function () {
@@ -20,6 +20,7 @@
   function set() {
     var p; try { p = JSON.parse(localStorage.getItem('gq.theme')); } catch (e) {}
     p = p || 'system';
+    document.documentElement.dataset.pref = p;
     document.documentElement.dataset.theme = p === 'system' ? (mq.matches ? 'dark' : 'light') : p;
   }
   set();
@@ -31,236 +32,473 @@
 })();
 </script>
 <style>
-/* Hell: „Papieratlas“ · Dunkel: „Gletscher“ */
+/* ==========================================================================
+   Experimentelles Design „Aurora“
+   Hell: „Morgenlicht“ (Milchglas über pastelligem Himmel)
+   Dunkel: „Polarnacht“ (Glas über Weltall mit Polarlicht)
+   ========================================================================== */
 :root{color-scheme:light;
-  --bg:#f4f1ea;--panel:#fff;--raised:#ece7dc;--line:#ddd6c8;--line2:#c9c1b1;--muted:#5a666b;--ink:#18262c;
-  --acc:#0e7c86;--acc-h:#0b6a73;--on-acc:#fff;--acc-soft:#0e7c861a;--acc-ink:#0b5f67;
-  --fail:#d2453f;--ok:#2fae82;--shadow:0 10px 30px #18262c1f;--scrim:#18262c66;
-  --m-o:#fff;--m-s:#18262c;--m-g:#18262c66;--space-acc:#5ccad3;--g-active:#0e7c86;--g-geo:#ece6d9;--g-off:#8e9995}
+  --bg:#eef2f9;--ink:#0b1220;--ink2:#334155;--muted:#5f6b85;
+  --glass:rgba(255,255,255,.62);--glass2:rgba(255,255,255,.86);--glass-hi:rgba(255,255,255,.95);--glass-lo:rgba(255,255,255,.35);
+  --hair:rgba(15,23,42,.08);--hair2:rgba(15,23,42,.15);--fill:rgba(15,23,42,.05);--fill2:rgba(15,23,42,.09);
+  --acc:#4f5bff;--acc-ink:#3640e0;--acc-soft:rgba(79,91,255,.12);--on-acc:#fff;
+  --grad:linear-gradient(115deg,#06b6d4 0%,#4f5bff 48%,#a855f7 100%);
+  --ok:#10b981;--fail:#f43f5e;
+  --blur:saturate(180%) blur(22px);
+  --sh:0 1px 0 rgba(255,255,255,.9) inset,0 24px 60px -18px rgba(35,45,110,.28),0 6px 16px -8px rgba(35,45,110,.18);
+  --sh-sm:0 1px 0 rgba(255,255,255,.9) inset,0 8px 22px -10px rgba(35,45,110,.3);
+  --scrim:rgba(214,222,240,.42);
+  --tip-bg:rgba(11,18,32,.88);--tip-ink:#fff;
+  --m-o:#fff;--m-s:#0b1220;--m-g:#0b122066;
+  --g-active:#4f5bff;--g-geo:#ffffff;--g-off:#c3cada;
+  --ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.34,1.56,.64,1);--out:cubic-bezier(.16,1,.3,1)}
 :root[data-theme=dark]{color-scheme:dark;
-  --bg:#0c1524;--panel:#15223a;--raised:#1c2b47;--line:#2a3b5c;--line2:#3a4e74;--muted:#9aabc8;--ink:#eef3fa;
-  --acc:#6cc4ff;--acc-h:#94d4ff;--on-acc:#06223a;--acc-soft:#6cc4ff1f;--acc-ink:#bfe3ff;
-  --fail:#e04f4f;--ok:#3ccb9a;--shadow:0 12px 32px #0008;--scrim:#050a12b3;
-  --m-o:#15223a;--m-s:#eef3fa;--m-g:#eef3fa66;--space-acc:#6cc4ff;--g-active:#6cc4ff;--g-geo:#3d5d90;--g-off:#252d3b}
+  --bg:#05070d;--ink:#eef2ff;--ink2:#c8d0e6;--muted:#8d98b8;
+  --glass:rgba(14,18,32,.56);--glass2:rgba(16,21,38,.84);--glass-hi:rgba(255,255,255,.16);--glass-lo:rgba(255,255,255,.03);
+  --hair:rgba(255,255,255,.08);--hair2:rgba(255,255,255,.16);--fill:rgba(255,255,255,.05);--fill2:rgba(255,255,255,.09);
+  --acc:#8aa9ff;--acc-ink:#b9caff;--acc-soft:rgba(138,169,255,.14);--on-acc:#060914;
+  --grad:linear-gradient(115deg,#5eead4 0%,#7c9dff 50%,#c084fc 100%);
+  --ok:#34d399;--fail:#fb7185;
+  --sh:0 1px 0 rgba(255,255,255,.07) inset,0 30px 80px -20px rgba(0,0,0,.7),0 8px 24px -12px rgba(0,0,0,.6);
+  --sh-sm:0 1px 0 rgba(255,255,255,.07) inset,0 10px 28px -12px rgba(0,0,0,.7);
+  --scrim:rgba(3,5,10,.55);
+  --tip-bg:rgba(240,244,255,.94);--tip-ink:#0b1220;
+  --m-o:#10152a;--m-s:#eef2ff;--m-g:#eef2ff66;
+  --g-active:#8aa9ff;--g-geo:#2a3a66;--g-off:#161d30}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden;height:100dvh}
-button,select{font:inherit;color:inherit}
-h1,h2,.disp{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em}
-:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Geist,Inter,system-ui,sans-serif;overflow:hidden;height:100dvh;-webkit-font-smoothing:antialiased;font-feature-settings:"ss01","cv11"}
+button,select,input{font:inherit;color:inherit}
+h1,h2,h3{font-weight:650;letter-spacing:-.035em}
+.num{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 [hidden]{display:none!important}
+::selection{background:var(--acc-soft)}
 
-/* Logo */
-.logo{display:flex;align-items:center;gap:10px;font:700 26px/1 "Space Grotesk",sans-serif;letter-spacing:-.03em;color:var(--ink);margin:0}
-.logo b{color:var(--acc);font-weight:700}
+/* ---------- Glas: Grundbaustein für alle schwebenden Flächen ---------- */
+.glass{position:relative;background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--sh);isolation:isolate}
+/* Haarlinie mit Lichtkante oben (Verlaufsrahmen über Maske) */
+.glass::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;z-index:2;
+  background:linear-gradient(180deg,var(--glass-hi),var(--glass-lo) 40%,var(--hair) 100%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+/* Lichtkegel, der dem Mauszeiger folgt */
+.spot::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;opacity:0;transition:opacity .4s;
+  background:radial-gradient(420px circle at var(--mx,50%) var(--my,0%),var(--acc-soft),transparent 60%)}
+.spot:hover::after{opacity:1}
+
+/* ---------- Logo ---------- */
+.logo{display:flex;align-items:center;gap:10px;font:700 26px/1 Geist,sans-serif;letter-spacing:-.05em;color:var(--ink);margin:0}
+.logo b{font-weight:700;background:var(--grad);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sheen 8s ease-in-out infinite alternate}
+@keyframes sheen{to{background-position:100% 0}}
 .mark{width:36px;height:36px;flex:none}
 .m-o{fill:var(--m-o);stroke:var(--m-s);stroke-width:3}
 .m-g{fill:none;stroke:var(--m-g);stroke-width:2}
-.m-r{fill:var(--acc);stroke:var(--m-o);stroke-width:1.5;stroke-linejoin:round}
+.m-r{fill:url(#mgrad);stroke:var(--m-o);stroke-width:1.5;stroke-linejoin:round}
 .m-p{fill:var(--m-o)}
 
-/* Buttons & Felder */
-.btn{min-height:48px;padding:0 20px;border-radius:12px;border:1px solid var(--line2);background:transparent;cursor:pointer;font-weight:600}
-.btn:hover{background:var(--raised)}
-.btn.pri{background:var(--acc);color:var(--on-acc);border-color:var(--acc)}
-.btn.pri:hover{background:var(--acc-h);border-color:var(--acc-h)}
-.btn.soft{background:var(--raised);border-color:transparent;font-weight:500}
-.ic{width:48px;height:48px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;display:grid;place-items:center;padding:0;box-shadow:var(--shadow)}
-.ic:hover{background:var(--raised)}
+/* ---------- Knöpfe ---------- */
+.btn{position:relative;min-height:48px;padding:0 20px;border-radius:14px;border:0;background:var(--fill);color:var(--ink);cursor:pointer;font-weight:600;letter-spacing:-.01em;display:inline-flex;align-items:center;justify-content:center;gap:10px;overflow:hidden;
+  transition:transform .25s var(--spring),background .2s,box-shadow .3s,color .2s}
+.btn:hover{background:var(--fill2)}
+.btn:active{transform:scale(.96)}
+.btn svg{width:18px;height:18px;flex:none;transition:transform .35s var(--spring)}
+.btn:hover svg{transform:translateX(3px)}
+.btn.pri{background:var(--grad);background-size:160% 100%;background-position:0 0;color:#fff;box-shadow:0 10px 30px -10px #4f5bffaa,0 1px 0 #ffffff55 inset;text-shadow:0 1px 1px #0002;transition:transform .25s var(--spring),background-position .6s var(--ease),box-shadow .3s}
+:root[data-theme=dark] .btn.pri{color:#060914;text-shadow:none;box-shadow:0 10px 34px -10px #7c9dffaa,0 1px 0 #ffffff66 inset}
+.btn.pri:hover{background-position:100% 0;box-shadow:0 14px 40px -10px #7c6dffcc,0 1px 0 #ffffff66 inset}
+/* Glanzstreifen, der über den Hauptknopf wischt */
+.btn.pri::after{content:"";position:absolute;top:0;bottom:0;width:60%;left:-80%;background:linear-gradient(100deg,transparent,#ffffff70,transparent);transform:skewX(-20deg);animation:shine 4.5s var(--ease) infinite 1.5s}
+@keyframes shine{0%,70%{left:-80%}100%{left:140%}}
+.btn.ghost{background:transparent;box-shadow:inset 0 0 0 1px var(--hair2)}
+.btn.ghost:hover{background:var(--fill)}
+.ic{position:relative;width:44px;height:44px;border-radius:13px;border:0;background:transparent;color:var(--ink);cursor:pointer;display:grid;place-items:center;padding:0;transition:background .2s,transform .25s var(--spring)}
+.ic:hover{background:var(--fill2)}
+.ic:active{transform:scale(.9)}
 .ic svg{width:20px;height:20px}
-.ic .mark{width:30px;height:30px}
-.flag{width:26px;height:17px;border-radius:3px;background:url(flags/de.svg) center/cover;box-shadow:0 0 0 1px #0003}
+.ic .mark{width:28px;height:28px;transition:transform .6s var(--spring)}
+.ic:hover .mark{transform:rotate(-25deg)}
+.ic.solo{width:52px;height:52px;border-radius:16px;background:var(--glass)}
+.flag{width:24px;height:16px;border-radius:4px;background:url(flags/de.svg) center/cover;box-shadow:0 0 0 1px #0002,0 2px 6px -2px #0005;transition:transform .5s var(--spring)}
 :root[lang=en] .flag{background-image:url(flags/gb.svg)}
-.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px;font-size:14px;color:var(--muted)}
-select{min-height:46px;font-size:15px;font-weight:500;padding:0 12px;border-radius:12px;border:1px solid var(--line2);background:var(--bg);color:var(--ink)}
-label.chk{display:flex;flex-direction:row-reverse;justify-content:space-between;gap:16px;align-items:center;min-height:52px;border-bottom:1px solid var(--line);font-size:15px;cursor:pointer}
-label.chk input{appearance:none;-webkit-appearance:none;margin:0;width:46px;height:28px;border-radius:14px;background:var(--line2);position:relative;flex:none;cursor:pointer;transition:background .15s}
-label.chk input::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:11px;background:var(--panel);transition:transform .15s}
-label.chk input:checked{background:var(--acc)}
-label.chk input:checked::after{transform:translateX(18px)}
-.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
-.best{font-size:14px;color:var(--muted);margin:8px 0 0}
+.ic:hover .flag{transform:rotateY(180deg) scaleX(-1)}
+/* Sonne/Mond-Symbol: wechselt mit Drehung */
+.tgl{position:relative;width:20px;height:20px}
+.tgl svg{position:absolute;inset:0;width:100%;height:100%;transition:transform .6s var(--spring),opacity .3s}
+:root[data-theme=dark] .tgl .sun,:root:not([data-theme=dark]) .tgl .moon{transform:rotate(-120deg) scale(.3);opacity:0}
+/* Werkzeugleiste: Sprache, Darstellung, Einstellungen in einer Glasleiste */
+.dock{display:flex;gap:2px;padding:4px;border-radius:17px}
+.dock .ic+.ic::before{content:"";position:absolute;left:-1px;top:12px;bottom:12px;width:1px;background:var(--hair)}
 
-/* Spiel */
+/* ---------- Felder ---------- */
+.field{display:flex;flex-direction:column;gap:8px;margin-bottom:18px}
+.flabel,.eyebrow{font:600 11px/1 Geist,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+select{appearance:none;-webkit-appearance:none;min-height:48px;font-size:15px;font-weight:550;padding:0 40px 0 14px;border-radius:14px;border:0;box-shadow:inset 0 0 0 1px var(--hair2);cursor:pointer;color:var(--ink);transition:box-shadow .2s,background-color .2s;
+  background:var(--fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238d98b8' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E") right 12px center/18px no-repeat}
+select:hover{background-color:var(--fill2)}
+select:focus-visible{outline:0;box-shadow:inset 0 0 0 2px var(--acc),0 0 0 4px var(--acc-soft)}
+select option{background:var(--bg);color:var(--ink)}
+/* Ebenen als Segmentschalter mit gleitender Markierung */
+.seg{position:relative;display:flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:15px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--hair)}
+.seg button{position:relative;z-index:1;flex:1 1 auto;min-height:40px;padding:6px 12px;border:0;border-radius:11px;background:transparent;cursor:pointer;font-size:14px;font-weight:550;color:var(--muted);line-height:1.2;transition:color .25s;text-align:center}
+.seg button small{display:block;font:500 11px/1.2 "Geist Mono",monospace;opacity:.75;margin-top:2px}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed=true]{color:var(--ink)}
+.seg .thumb{position:absolute;z-index:0;border-radius:11px;background:var(--glass2);box-shadow:var(--sh-sm),inset 0 0 0 1px var(--hair);transition:all .45s var(--spring);pointer-events:none}
+label.chk{display:flex;flex-direction:row-reverse;justify-content:space-between;gap:16px;align-items:center;min-height:54px;font-size:14.5px;color:var(--ink2);cursor:pointer}
+label.chk+label.chk{border-top:1px solid var(--hair)}
+label.chk input{appearance:none;-webkit-appearance:none;margin:0;width:48px;height:28px;border-radius:14px;background:var(--fill2);box-shadow:inset 0 0 0 1px var(--hair2);position:relative;flex:none;cursor:pointer;transition:background .3s,box-shadow .3s}
+label.chk input::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:11px;background:#fff;box-shadow:0 2px 6px #0003,0 0 0 .5px #0001;transition:transform .45s var(--spring),width .2s}
+label.chk input:active::after{width:28px}
+label.chk input:checked{background:var(--grad);box-shadow:0 4px 14px -4px #4f5bff99}
+label.chk input:checked::after{transform:translateX(20px)}
+label.chk input:checked:active::after{transform:translateX(14px)}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.row .btn.pri{flex:1 1 auto}
+.best{font-size:13.5px;color:var(--muted);margin:10px 0 0}
+#best:not(:empty){display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;background:var(--fill);color:var(--ink2)}
+#best:not(:empty)::before{content:"";width:16px;height:16px;flex:none;background:var(--grad);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 3h10v2h3v3a5 5 0 0 1-4.6 5A5 5 0 0 1 13 15.9V19h3v2H8v-2h3v-3.1A5 5 0 0 1 8.6 13 5 5 0 0 1 4 8V5h3zm0 4H6v1a3 3 0 0 0 1.4 2.5A7 7 0 0 1 7 8zm10 0v1a7 7 0 0 1-.4 2.5A3 3 0 0 0 18 8V7z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 3h10v2h3v3a5 5 0 0 1-4.6 5A5 5 0 0 1 13 15.9V19h3v2H8v-2h3v-3.1A5 5 0 0 1 8.6 13 5 5 0 0 1 4 8V5h3zm0 4H6v1a3 3 0 0 0 1.4 2.5A7 7 0 0 1 7 8zm10 0v1a7 7 0 0 1-.4 2.5A3 3 0 0 0 18 8V7z'/%3E%3C/svg%3E") center/contain no-repeat}
+
+/* ---------- Spielansicht ---------- */
 .mapwrap{position:relative;height:100%;overflow:hidden;background:var(--bg)}
 #map{position:absolute;inset:0}
-.maplibregl-canvas{cursor:pointer}
+.maplibregl-canvas{cursor:crosshair}
+/* sanfte Vignette am Kartenrand */
+.mapwrap::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;box-shadow:inset 0 0 120px 10px rgba(5,7,13,.10)}
+:root[data-theme=dark] .mapwrap::after{box-shadow:inset 0 0 160px 30px rgba(0,0,0,.55)}
 .top{position:absolute;left:16px;right:16px;top:14px;z-index:3;display:flex;align-items:flex-start;gap:12px;pointer-events:none}
 .top>*{pointer-events:auto}
-.ask{flex:1;max-width:820px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:10px 14px 10px 20px;display:flex;align-items:center;gap:20px}
-.ask .q{flex:1;display:flex;flex-direction:column;gap:2px}
-.ask .lbl{font-size:13px;color:var(--muted)}
-#askVerb::before,#askGrp:not(:empty)::before{content:" · "}
-.ask .name{font:700 clamp(22px,3vw,32px)/1.1 "Space Grotesk",sans-serif;letter-spacing:-.02em;text-wrap:balance}
-.stats{display:flex;gap:20px;font:600 20px/1 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
-.stats div{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
-.stats small{font:500 12px/1 Inter,sans-serif;color:var(--muted)}
-.toast{position:absolute;left:50%;top:104px;transform:translateX(-50%);background:var(--fail);color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;font-size:15px;pointer-events:none;opacity:0;transition:opacity .2s;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis;z-index:3;box-shadow:var(--shadow)}
-.toast.on{opacity:1}.toast.info{background:var(--ink);color:var(--bg)}
-.tip,.gtip{pointer-events:none;background:var(--ink);color:var(--bg);padding:5px 10px;border-radius:8px;font-size:14px;font-weight:600;display:none;z-index:5}
+.ask{flex:1;max-width:840px;margin:0 auto;border-radius:22px;padding:12px 14px 14px 22px;display:flex;align-items:center;gap:22px;overflow:hidden;transition:transform .3s var(--spring)}
+.ask .q{flex:1;display:flex;flex-direction:column;gap:3px}
+.ask .lbl{display:flex;align-items:center;flex-wrap:wrap;gap:0 2px}
+#askVerb::before,#askGrp:not(:empty)::before{content:"·";margin:0 6px;opacity:.6}
+.ask .name{font:650 clamp(22px,3vw,34px)/1.1 Geist,sans-serif;letter-spacing:-.04em;text-wrap:balance;display:flex;align-items:center;gap:12px}
+.ask.shake{animation:shake .45s var(--ease)}
+@keyframes shake{20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(2px)}}
+.stats{display:flex;gap:6px}
+.stats>div{display:flex;flex-direction:column;align-items:flex-end;gap:5px;padding:8px 12px;border-radius:14px;background:var(--fill);min-width:74px}
+.stats span{font:550 19px/1 "Geist Mono",monospace;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.stats small{font:600 10px/1 Geist,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.stats .bump{animation:bump .4s var(--spring)}
+@keyframes bump{40%{transform:scale(1.18)}}
+/* Fortschritt als Leuchtlinie am unteren Rand der Aufgabenleiste */
+.prog{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--fill)}
+.prog i{position:absolute;inset:0;transform-origin:left;transform:scaleX(var(--p,0));background:var(--grad);transition:transform .7s var(--out);box-shadow:0 0 12px #7c9dff}
+/* Serie: erscheint ab drei Treffern beim ersten Versuch */
+.streak{display:inline-flex;align-items:center;gap:4px;padding:3px 9px 3px 7px;border-radius:99px;font:600 12px/1 "Geist Mono",monospace;color:#fff;background:linear-gradient(115deg,#f97316,#f43f5e 60%,#a855f7);box-shadow:0 4px 14px -4px #f43f5e99;letter-spacing:0;animation:pop .5s var(--spring)}
+.streak svg{width:12px;height:12px}
+@keyframes pop{0%{transform:scale(.3);opacity:0}100%{transform:none;opacity:1}}
+.toast{position:absolute;left:50%;top:108px;transform:translate(-50%,-14px) scale(.96);background:var(--fail);color:#fff;padding:10px 18px 10px 14px;border-radius:14px;font-weight:600;font-size:14.5px;pointer-events:none;opacity:0;transition:opacity .25s,transform .45s var(--spring);white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis;z-index:3;
+  box-shadow:0 14px 34px -12px #f43f5eaa,0 1px 0 #ffffff40 inset;display:flex;align-items:center;gap:8px}
+.toast::before{content:"✕";display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#ffffff33;font-size:11px;flex:none}
+.toast.on{opacity:1;transform:translate(-50%,0) scale(1)}
+.toast.info{background:var(--tip-bg);color:var(--tip-ink);box-shadow:var(--sh)}
+.toast.info::before{content:"i";font-style:italic;font-family:"Instrument Serif",serif;font-size:14px;background:var(--fill2)}
+.tip,.gtip{pointer-events:none;background:var(--tip-bg);color:var(--tip-ink);padding:6px 11px;border-radius:10px;font-size:13.5px;font-weight:600;letter-spacing:-.01em;display:none;z-index:5;box-shadow:0 10px 30px -10px #0008;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .tip{position:fixed}.gtip{position:absolute}
-.panel,.modal{display:grid;place-items:center;padding:16px;background:var(--scrim)}
+/* Klick-Effekte auf der Karte */
+.fx{position:fixed;left:0;top:0;pointer-events:none;z-index:6}
+.ring{position:fixed;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;border:2px solid var(--c);pointer-events:none;z-index:6;animation:ring .7s var(--out) forwards;box-shadow:0 0 16px var(--c)}
+@keyframes ring{0%{transform:scale(.4);opacity:1}100%{transform:scale(5);opacity:0}}
+.spark{position:fixed;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:var(--c);pointer-events:none;z-index:6;box-shadow:0 0 8px var(--c)}
+
+.panel,.modal{display:grid;place-items:center;padding:16px;background:var(--scrim);-webkit-backdrop-filter:blur(6px) saturate(120%);backdrop-filter:blur(6px) saturate(120%);animation:fade .35s var(--ease)}
 .panel{position:absolute;inset:0;z-index:4}
 .modal{position:fixed;inset:0;z-index:20}
-.card{background:var(--panel);color:var(--ink);border-radius:24px;padding:28px clamp(20px,4vw,36px);width:min(560px,100%);max-height:100%;overflow:auto;box-shadow:var(--shadow)}
-.card h2{font-size:34px;font-weight:700;line-height:1.05;margin:0 0 8px}
+@keyframes fade{from{opacity:0}}
+.card{background:var(--glass2);color:var(--ink);border-radius:28px;padding:30px clamp(20px,4vw,36px);width:min(580px,100%);max-height:100%;overflow:auto;animation:rise .6s var(--out)}
+@keyframes rise{from{opacity:0;transform:translateY(24px) scale(.97)}}
+.card h2{font-size:clamp(30px,5vw,44px);line-height:1;margin:0 0 6px}
 .card p{margin:0 0 14px;color:var(--muted)}
-.big{display:flex;gap:36px;margin:10px 0 18px}
-.big b{display:block;font:700 clamp(44px,9vw,60px)/1 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
-.big b#resScore{color:var(--ok)}
-.big span{color:var(--muted);font-size:14px}
-.legend{display:grid;grid-template-columns:auto 1fr auto;gap:8px 10px;align-items:center;font-size:15px}
-.sw{width:16px;height:16px;border-radius:4px;flex:none}
-.legend .n{text-align:right;font:600 16px "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
-.miss{margin:16px 0 0;padding:0;list-style:none;columns:2;column-gap:18px;font-size:15px}
-.miss li{break-inside:avoid;display:flex;gap:8px;align-items:center;padding:2px 0}
-.maplibregl-ctrl-group{background:var(--panel)!important;border-radius:12px!important;box-shadow:var(--shadow)!important;overflow:hidden}
-.maplibregl-ctrl-group button{width:40px!important;height:40px!important}
-.maplibregl-ctrl-group button+button{border-top:1px solid var(--line)!important}
+
+/* Ergebnis: Ring mit Trefferquote, Verteilung als Balken */
+.res-head{display:flex;align-items:center;gap:26px;margin:16px 0 22px}
+.ringwrap{position:relative;width:132px;height:132px;flex:none}
+.ringwrap svg{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+.ringwrap circle{fill:none;stroke-width:10;stroke-linecap:round}
+.ringwrap .trk{stroke:var(--fill2)}
+.ringwrap .val{stroke:url(#rgrad);stroke-dasharray:339.3;stroke-dashoffset:339.3;transition:stroke-dashoffset 1.4s var(--out);filter:drop-shadow(0 0 8px #7c9dff88)}
+.ringwrap .rv{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.ringwrap b{display:flex;align-items:baseline;font:600 34px/1 "Geist Mono",monospace;letter-spacing:-.05em}
+.ringwrap b small{font-size:.5em;margin-left:2px;opacity:.6}
+.ringwrap .eyebrow{font-size:9.5px;letter-spacing:.1em}
+.res-side{display:flex;flex-direction:column;gap:14px}
+.res-side .k{display:flex;flex-direction:column;gap:4px}
+.res-side .k b{font:600 30px/1 "Geist Mono",monospace;letter-spacing:-.04em}
+.dist{display:flex;height:10px;border-radius:5px;overflow:hidden;gap:2px;background:var(--fill);margin-bottom:12px}
+.dist i{display:block;height:100%;transform-origin:left;animation:grow 1s var(--out) both}
+@keyframes grow{from{transform:scaleX(0)}}
+.legend{display:grid;grid-template-columns:auto 1fr auto;gap:8px 10px;align-items:center;font-size:14px;color:var(--ink2)}
+.sw{width:10px;height:10px;border-radius:3px;flex:none;box-shadow:0 0 0 1px var(--hair2)}
+.legend .n{text-align:right;font:550 14px "Geist Mono",monospace}
+.miss{margin:18px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px;max-height:180px;overflow:auto}
+.miss li{display:inline-flex;gap:7px;align-items:center;padding:5px 10px 5px 8px;border-radius:9px;background:var(--fill);font-size:13.5px;animation:rise .5s var(--out) both}
+.best#resBest:not(:empty){margin-top:14px;font-weight:600;color:var(--ink2)}
+#result .row{display:grid;grid-template-columns:repeat(3,1fr)}
+#result .row .pri{grid-column:1/-1}
+#result .row .btn{padding:0 12px}
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+
+.maplibregl-ctrl-group{background:var(--glass)!important;-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border-radius:14px!important;box-shadow:var(--sh)!important;overflow:hidden}
+.maplibregl-ctrl-group button{width:42px!important;height:42px!important}
+.maplibregl-ctrl-group button+button{border-top:1px solid var(--hair)!important}
 :root[data-theme=dark] .maplibregl-ctrl-icon{filter:invert(1) hue-rotate(180deg)}
-:root[data-theme=dark] .maplibregl-ctrl-attrib{background:#15223acc;color:var(--muted)}
+.maplibregl-ctrl-attrib{font-size:11px}
+:root[data-theme=dark] .maplibregl-ctrl-attrib{background:#0b1022cc;color:var(--muted)}
 :root[data-theme=dark] .maplibregl-ctrl-attrib a{color:var(--ink)}
 
-/* Hauptmenü: Globus im All über den ganzen Bildschirm, Länder-Kachel schwebt rechts */
-.home{position:fixed;inset:0;z-index:10;background:#03050b;overflow:hidden;--cardw:380px}
-/* Weltall hinter dem Globus: in beiden Darstellungen dunkel */
-#globe{position:absolute;inset:0;isolation:isolate;background:radial-gradient(ellipse at 40% 55%,#0d1830 0%,#070b17 55%,#03050b 100%)}
-#globe::before{content:"";position:absolute;inset:0;z-index:-1;background:url(stars.svg) center/cover no-repeat;pointer-events:none}
-#globe .maplibregl-canvas{cursor:grab}
-.htitle{position:absolute;left:0;right:calc(var(--cardw) + 24px);top:clamp(20px,4vh,40px);z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;text-align:center;padding:0 24px;
-  --m-o:#15223a;--m-s:#eef3fa;--m-g:#eef3fa66;--acc:var(--space-acc)}
+/* ---------- Hauptmenü ---------- */
+.home{position:fixed;inset:0;z-index:10;overflow:hidden;--cardw:400px;background:var(--bg)}
+/* Hintergrund: Polarlicht (dunkel) bzw. Morgenhimmel (hell), langsam wabernd */
+.sky{position:absolute;inset:-10%;pointer-events:none;overflow:hidden;transform:translate3d(calc(var(--px,0)*-14px),calc(var(--py,0)*-10px),0);transition:transform 1.2s var(--out)}
+.sky i{position:absolute;border-radius:50%;filter:blur(80px);opacity:.55;will-change:transform}
+.sky .a1{width:60vw;height:45vw;left:-10%;top:-5%;background:radial-gradient(closest-side,#22d3ee,transparent);animation:drift1 26s ease-in-out infinite alternate}
+.sky .a2{width:55vw;height:40vw;right:-12%;top:10%;background:radial-gradient(closest-side,#8b5cf6,transparent);animation:drift2 32s ease-in-out infinite alternate}
+.sky .a3{width:50vw;height:40vw;left:25%;bottom:-25%;background:radial-gradient(closest-side,#4f5bff,transparent);animation:drift3 38s ease-in-out infinite alternate}
+@keyframes drift1{to{transform:translate(18vw,12vh) scale(1.2)}}
+@keyframes drift2{to{transform:translate(-16vw,18vh) scale(.85)}}
+@keyframes drift3{to{transform:translate(-12vw,-16vh) scale(1.15)}}
+:root:not([data-theme=dark]) .home{background:linear-gradient(180deg,#e9eefb 0%,#f4f1fb 55%,#fbf3ef 100%)}
+:root:not([data-theme=dark]) .sky i{opacity:.38;filter:blur(90px)}
+:root:not([data-theme=dark]) .sky .a1{background:radial-gradient(closest-side,#7dd3fc,transparent)}
+:root:not([data-theme=dark]) .sky .a2{background:radial-gradient(closest-side,#c4b5fd,transparent)}
+:root:not([data-theme=dark]) .sky .a3{background:radial-gradient(closest-side,#fdba74,transparent)}
+:root[data-theme=dark] .sky i{opacity:.32}
+.stars{position:absolute;inset:-4%;background:url(stars.svg) center/cover no-repeat;opacity:0;transition:opacity 1s;transform:translate3d(calc(var(--px,0)*-24px),calc(var(--py,0)*-16px),0)}
+:root[data-theme=dark] .stars{opacity:.9}
+/* feines Korn gegen Farbstufen in den Verläufen */
+.grain{position:absolute;inset:0;pointer-events:none;opacity:.06;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+#globe{position:absolute;inset:0;isolation:isolate}
+#globe .maplibregl-canvas{cursor:grab;opacity:0;transform:scale(.92);transition:opacity 1.4s var(--out),transform 1.8s var(--out)}
+#globe.ready .maplibregl-canvas{opacity:1;transform:none}
+#globe .maplibregl-canvas:active{cursor:grabbing}
+/* Lichthof hinter dem Globus */
+.halo{position:absolute;left:var(--hx,50%);top:var(--hy,58%);width:min(72vmin,760px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;
+  background:radial-gradient(closest-side,rgba(124,157,255,.35),rgba(124,157,255,.08) 70%,transparent);filter:blur(20px);animation:breathe 7s ease-in-out infinite}
+:root:not([data-theme=dark]) .halo{background:radial-gradient(closest-side,rgba(79,91,255,.22),rgba(168,85,247,.06) 70%,transparent)}
+@keyframes breathe{50%{transform:translate(-50%,-50%) scale(1.06);opacity:.8}}
+.htitle{position:absolute;left:0;right:calc(var(--cardw) + 24px);top:clamp(22px,4.5vh,48px);z-index:2;display:flex;flex-direction:column;align-items:center;gap:12px;pointer-events:none;text-align:center;padding:0 24px}
 .htitle>*{pointer-events:auto}
-.htitle .logo{position:static;font-size:clamp(44px,6vw,76px);gap:clamp(10px,1.4vw,18px);color:#eef3fa;text-shadow:0 2px 24px #000a}
-.htitle .logo b{color:var(--space-acc)}
-.htitle .mark{width:clamp(44px,5.6vw,72px);height:clamp(44px,5.6vw,72px);filter:drop-shadow(0 0 18px #6cc4ff40)}
-.htitle .sub{margin:0;font:500 13px/1.3 Inter,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#a9b8d3}
-.htitle .intro{margin:4px 0 0;max-width:520px;font-size:15px;line-height:1.5;color:#c3cee3;text-shadow:0 1px 12px #000c}
-.htitle .chips{justify-content:center;margin-top:6px}
-.htitle .chip{--acc:var(--space-acc);color:#eef3fa;background:#6cc4ff1a}
-.hbtns{position:absolute;top:20px;right:24px;z-index:3;display:flex;gap:10px}
-.btns{display:flex;gap:10px}
+.htitle .logo{position:static;font-size:clamp(46px,6.4vw,84px);gap:clamp(10px,1.4vw,18px);letter-spacing:-.06em}
+.htitle .mark{width:clamp(46px,5.8vw,76px);height:clamp(46px,5.8vw,76px);filter:drop-shadow(0 10px 30px #4f5bff55);animation:float 6s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-6px) rotate(-4deg)}}
+.htitle .sub{margin:0;display:inline-flex;align-items:center;gap:8px;padding:6px 14px 6px 10px;border-radius:99px;font:600 11px/1.3 Geist,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--ink2);background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:inset 0 0 0 1px var(--hair)}
+.htitle .sub::before{content:"";width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 0 0 #34d39988;animation:ping 2.4s ease-out infinite}
+@keyframes ping{0%{box-shadow:0 0 0 0 #34d39999}80%,100%{box-shadow:0 0 0 9px #34d39900}}
+.htitle .intro{margin:0;max-width:540px;font-size:15.5px;line-height:1.55;color:var(--ink2);text-wrap:pretty}
+:root[data-theme=dark] .htitle .intro{text-shadow:0 1px 16px #000}
+.htitle .chips{justify-content:center;margin-top:4px}
+.hbtns{position:absolute;top:20px;right:24px;z-index:3}
+.btns{display:flex}
 .home .toast{top:auto;bottom:28px}
-.hcard{position:absolute;z-index:2;right:24px;top:88px;width:var(--cardw);max-height:calc(100% - 112px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:0 18px 50px #0009;padding:24px}
-.hcard .empty{margin:0;color:var(--muted)}
+/* Länder-Kachel: schwebendes Glas rechts */
+.hcard{position:absolute;z-index:2;right:24px;top:92px;width:var(--cardw);max-height:calc(100% - 116px);overflow:auto;border-radius:28px;padding:26px;scrollbar-width:thin}
+.hcard .empty{margin:0;display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center;color:var(--muted);padding:26px 8px}
+.hcard .empty::before{content:"";width:64px;height:64px;border-radius:50%;background:radial-gradient(circle,var(--acc) 0 5px,transparent 6px),conic-gradient(from 0deg,transparent,var(--acc) 30%,transparent 31%);
+  box-shadow:inset 0 0 0 1px var(--hair2),0 0 0 10px var(--fill),0 0 0 20px var(--fill);animation:radar 3s linear infinite}
+@keyframes radar{to{transform:rotate(1turn)}}
 .hcard:has(#pick:not([hidden])) .empty,.hcard:has(#info:not([hidden])) .empty{display:none}
-#info h2{font-size:30px;font-weight:700;margin:0 0 10px}
+/* neuer Inhalt der Kachel blendet gestaffelt ein */
+.stag>*{animation:up .55s var(--out) both}
+.stag>*:nth-child(2){animation-delay:.04s}.stag>*:nth-child(3){animation-delay:.08s}.stag>*:nth-child(4){animation-delay:.12s}
+.stag>*:nth-child(5){animation-delay:.16s}.stag>*:nth-child(6){animation-delay:.2s}.stag>*:nth-child(7){animation-delay:.24s}
+@keyframes up{from{opacity:0;transform:translateY(12px);filter:blur(4px)}}
+.ctitle{display:flex;flex-direction:column;gap:6px;margin:0 0 20px}
+#info h2,#pick h2{font-size:38px;line-height:1;margin:0}
+#pick h2{background:linear-gradient(180deg,var(--ink),color-mix(in srgb,var(--ink) 65%,var(--acc)));-webkit-background-clip:text;background-clip:text;color:transparent;padding-bottom:4px}
 #info p{margin:0 0 10px;color:var(--muted)}
-#info .geo{display:flex;gap:10px;align-items:flex-start;color:var(--ink);margin:4px 0 0;padding:12px 14px;border-radius:12px;background:var(--raised)}
-#info .geo::before{content:"";flex:none;width:12px;height:12px;border-radius:3px;margin-top:6px}
-#info .geo.yes::before{background:var(--g-geo);box-shadow:0 0 0 1px var(--line2)}
-#info .geo.no::before{background:var(--g-off);box-shadow:0 0 0 1px var(--line2)}
-/* Legende zum Globus (Farben wie PAL in app.js) */
-.legend-g{position:absolute;left:24px;bottom:24px;z-index:2;margin:0;padding:12px 14px;list-style:none;display:flex;flex-direction:column;gap:6px;font-size:13px;color:#dfe7f3;background:#05091399;border:1px solid #ffffff1f;border-radius:12px;backdrop-filter:blur(4px)}
-.legend-g li{display:flex;align-items:center;gap:8px}
-.legend-g .sw{width:12px;height:12px;border-radius:3px;box-shadow:0 0 0 1px #ffffff40}
-.g-active{background:var(--g-active)}.g-geo{background:var(--g-geo)}.g-off{background:var(--g-off)}
-#pick h2{font-size:30px;font-weight:700;margin:0 0 14px;color:var(--acc)}
-:root[data-theme=dark] #pick h2{color:var(--acc-ink)}
-#pick label.chk{border-bottom:0;font-size:14px;color:var(--muted);min-height:44px}
-.chips{display:flex;flex-wrap:wrap;gap:10px}
-.chip{min-height:40px;padding:0 16px 0 12px;border-radius:20px;border:1px solid var(--acc);background:var(--acc-soft);color:var(--ink);cursor:pointer;font-weight:600;display:flex;align-items:center;gap:8px}
-.chip::before{content:"";width:8px;height:8px;border-radius:4px;background:var(--acc);box-shadow:0 0 8px var(--acc)}
+#info .geo{display:flex;gap:10px;align-items:flex-start;color:var(--ink2);margin:6px 0 0;padding:12px 14px;border-radius:14px;background:var(--fill)}
+#info .geo::before{content:"";flex:none;width:10px;height:10px;border-radius:3px;margin-top:6px}
+#info .geo.yes::before{background:var(--g-geo);box-shadow:0 0 0 1px var(--hair2)}
+#info .geo.no::before{background:var(--g-off);box-shadow:0 0 0 1px var(--hair2)}
+#pick label.chk{font-size:13.5px;color:var(--muted);min-height:48px}
+/* Legende zum Globus */
+.legend-g{position:absolute;left:24px;bottom:24px;z-index:2;margin:0;padding:12px 16px;list-style:none;display:flex;flex-direction:column;gap:7px;font-size:12.5px;color:var(--ink2);border-radius:16px}
+.legend-g li{display:flex;align-items:center;gap:9px}
+.legend-g .sw{width:10px;height:10px;border-radius:50%}
+.g-active{background:var(--g-active);box-shadow:0 0 10px var(--g-active)!important}.g-geo{background:var(--g-geo)}.g-off{background:var(--g-off)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{position:relative;min-height:40px;padding:0 16px 0 12px;border-radius:99px;border:0;background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:inset 0 0 0 1px var(--hair2),var(--sh-sm);color:var(--ink);cursor:pointer;font-weight:600;font-size:14px;display:flex;align-items:center;gap:8px;transition:transform .3s var(--spring),box-shadow .3s,background .3s}
+.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--g-active);box-shadow:0 0 10px var(--g-active)}
+.chip:hover{transform:translateY(-2px)}
+.chip[aria-pressed=true]{background:var(--grad);color:#fff;box-shadow:0 10px 24px -10px #4f5bffcc}
+:root[data-theme=dark] .chip[aria-pressed=true]{color:#060914}
+.chip[aria-pressed=true]::before{background:currentColor;box-shadow:none}
 .hint{font-size:13px;color:var(--muted);margin:0}
 
+/* Einstieg: Elemente gleiten gestaffelt herein */
+.intro-in .htitle>*,.intro-in .hcard,.intro-in .hbtns,.intro-in .legend-g{animation:up .9s var(--out) both}
+.intro-in .htitle>:nth-child(2){animation-delay:.08s}.intro-in .htitle>:nth-child(3){animation-delay:.16s}.intro-in .htitle>:nth-child(4){animation-delay:.24s}
+.intro-in .hcard{animation-delay:.3s}.intro-in .hbtns{animation-delay:.2s}.intro-in .legend-g{animation-delay:.45s}
+
+/* ---------- Einstellungen: Schublade von rechts ---------- */
+#settings{place-items:stretch end;padding:12px}
+#settings .card{width:min(440px,100%);height:100%;max-height:none;border-radius:26px;animation:slide .55s var(--out);display:flex;flex-direction:column}
+@keyframes slide{from{transform:translateX(40px);opacity:0}}
+#settings .card h2{font-size:30px;margin:0 0 22px;display:flex;align-items:center;justify-content:space-between}
+#settings .card .row{margin-top:auto;padding-top:18px}
+#settings .card .row .btn{flex:1}
+.close{width:38px;height:38px;border-radius:12px}
+.group{padding:4px 16px;border-radius:18px;background:var(--fill);margin-bottom:18px}
+.seg.theme button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px}
+.seg.theme svg{width:18px;height:18px}
+
+/* ---------- Übergänge zwischen Ansichten (View Transitions) ---------- */
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+html.vt-circle::view-transition-new(root){animation:reveal .9s cubic-bezier(.7,0,.2,1)}
+html.vt-back::view-transition-new(root){animation:reveal-in .75s cubic-bezier(.4,0,.2,1)}
+html.vt-back::view-transition-old(root){animation:shrink .75s cubic-bezier(.4,0,.2,1) both;z-index:2}
+@keyframes reveal{from{clip-path:circle(0 at var(--vx,50%) var(--vy,50%))}to{clip-path:circle(150vmax at var(--vx,50%) var(--vy,50%))}}
+@keyframes reveal-in{from{transform:scale(1.06);filter:blur(6px)}}
+@keyframes shrink{to{opacity:0;transform:scale(.94);filter:blur(4px)}}
+
 @media(max-width:760px){
-  .legend-g{left:12px;bottom:52px;font-size:12px;padding:8px 10px}
+  .legend-g{left:12px;bottom:56px;font-size:11px;padding:8px 12px;gap:4px}
+  .chip{min-height:34px;font-size:13px;padding:0 12px 0 10px}
   .home{overflow:auto}
-  #globe{position:relative;height:max(420px,66vh)}
-  .htitle{right:0;top:64px;padding:0 16px}.htitle .sub{font-size:11px;letter-spacing:.12em}.htitle .intro{font-size:14px}
+  #globe{position:relative;height:max(420px,64vh)}
+  .sky,.stars{position:fixed}
+  .halo{top:62%}
+  .htitle{right:0;top:68px;padding:0 16px;gap:10px}.htitle .sub{font-size:10px;letter-spacing:.1em}.htitle .intro{font-size:14px;display:none}
   .hbtns{top:12px;right:12px}
-  .hcard{position:relative;right:auto;top:auto;width:auto;max-height:none;margin:-40px 12px 16px}
-  .top{left:8px;right:8px;top:8px;gap:8px}
-  .ic{width:44px;height:44px}
-  .ask{flex-wrap:wrap;gap:6px 14px;padding:8px 12px}
+  .hcard{position:relative;right:auto;top:auto;width:auto;max-height:none;margin:-48px 10px 16px;border-radius:26px}
+  .hcard::after{content:"";position:absolute;top:8px;left:50%;width:40px;height:4px;border-radius:2px;margin-left:-20px;background:var(--hair2)}
+  .top{left:8px;right:8px;top:8px;gap:8px;flex-wrap:wrap}
+  .top .dock{margin-left:auto}
+  .ask{order:3;flex:1 1 100%}
+  .ic.solo{width:46px;height:46px}
+  .dock .ic{width:38px;height:38px}
+  .ask{flex-wrap:wrap;gap:8px 14px;padding:10px 12px 12px 14px;border-radius:18px}
   .ask .q{flex:1 1 100%}
   .ask .name{font-size:22px}
   .ask .lbl{display:none}
-  .stats{gap:12px;font-size:15px;width:100%;justify-content:flex-start;white-space:nowrap}
-  .stats small{font-size:11px}
-  .stats div{flex-direction:row;align-items:baseline;gap:5px}
-  .toast{top:150px}
-  .miss{columns:1}
+  .stats{gap:4px;width:100%}
+  .stats>div{flex:1;flex-direction:row;align-items:baseline;justify-content:center;gap:5px;padding:6px 8px;min-width:0}
+  .stats span{font-size:14px}.stats small{font-size:9px;letter-spacing:.06em}
+  .toast{top:160px}
+  #result .row .btn{font-size:14px;padding:0 8px}
+  .res-head{gap:16px}.ringwrap{width:112px;height:112px}.ringwrap b{font-size:26px}.ringwrap .eyebrow{font-size:7.5px;letter-spacing:.06em}
+  #settings{padding:0;place-items:end stretch}
+  #settings .card{height:auto;max-height:92%;border-radius:26px 26px 0 0;animation-name:sheet}
 }
-.info{position:relative;display:inline-grid;place-items:center;width:18px;height:18px;margin-left:6px;border-radius:50%;border:1.5px solid var(--muted);color:var(--muted);font:700 11px/1 Inter,system-ui,sans-serif;font-style:normal;cursor:help;vertical-align:middle}
+@keyframes sheet{from{transform:translateY(60px);opacity:0}}
+.info{position:relative;display:inline-grid;place-items:center;width:18px;height:18px;margin-left:6px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--muted);color:var(--muted);font:italic 400 13px/1 "Instrument Serif",serif;cursor:help;vertical-align:middle}
 .info:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.infotip{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);width:min(280px,70vw);padding:10px 12px;border-radius:10px;background:var(--ink);color:var(--bg);font:400 13px/1.45 Inter,system-ui,sans-serif;text-align:left;box-shadow:0 8px 24px #0004;opacity:0;visibility:hidden;transition:opacity .12s;z-index:30;pointer-events:none}
-.info:hover .infotip,.info:focus .infotip{opacity:1;visibility:visible}
-@media(max-width:600px){.infotip{left:auto;right:-40px;transform:none}}
-@media(prefers-reduced-motion:reduce){.toast,label.chk input,label.chk input::after{transition:none}}
+.infotip{position:absolute;left:50%;bottom:calc(100% + 10px);transform:translateX(-50%) translateY(4px);width:min(290px,70vw);padding:12px 14px;border-radius:14px;background:var(--tip-bg);color:var(--tip-ink);font:400 13px/1.5 Geist,system-ui,sans-serif;text-align:left;box-shadow:0 18px 40px -12px #0006;opacity:0;visibility:hidden;transition:opacity .2s,transform .3s var(--spring);z-index:30;pointer-events:none}
+.info:hover .infotip,.info:focus .infotip{opacity:1;visibility:visible;transform:translateX(-50%)}
+@media(max-width:600px){.infotip{left:auto;right:-40px;transform:none}.info:hover .infotip,.info:focus .infotip{transform:none}}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  .sky,.stars{transform:none!important}
+}
 </style>
 </head>
 <body>
+<!-- gemeinsame Verläufe für Logo und Ergebnisring -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="mgrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset=".5" stop-color="#4f5bff"/><stop offset="1" stop-color="#a855f7"/></linearGradient>
+  <linearGradient id="rgrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset=".5" stop-color="#6d7bff"/><stop offset="1" stop-color="#c084fc"/></linearGradient>
+  <symbol id="i-mark" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" class="m-o"/><ellipse cx="32" cy="32" rx="12" ry="27" class="m-g"/><path d="M5 32H59" class="m-g"/><path d="M34.5 9 L44 9 L51.5 14.5 L53 23 L47 28.5 L40 27 L35.5 20 Z" class="m-r"/><circle cx="44" cy="18.5" r="2.6" class="m-p"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.1A8.5 8.5 0 1 1 9.9 3.5a6.6 6.6 0 0 0 10.6 10.6z"/></symbol>
+  <symbol id="i-sys" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-compass" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-flame" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2s5 4.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 1-3.5S9 11 11 11c0-4 1-9 1-9z"/></symbol>
+</defs></svg>
+
 <main class="mapwrap" id="wrap">
   <div id="map"></div>
   <div class="top">
-    <button class="ic" id="bHome" type="button" data-i18n-aria="home" data-i18n-title="homeTitle" aria-label="Zum Hauptmenü" title="Hauptmenü"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27" class="m-o"/><ellipse cx="32" cy="32" rx="12" ry="27" class="m-g"/><path d="M5 32H59" class="m-g"/><path d="M34.5 9 L44 9 L51.5 14.5 L53 23 L47 28.5 L40 27 L35.5 20 Z" class="m-r"/><circle cx="44" cy="18.5" r="2.6" class="m-p"/></svg></button>
-    <div class="ask">
+    <button class="ic solo glass" id="bHome" type="button" data-i18n-aria="home" data-i18n-title="homeTitle" aria-label="Zum Hauptmenü" title="Hauptmenü"><svg class="mark" aria-hidden="true"><use href="#i-mark"/></svg></button>
+    <div class="ask glass spot">
       <div class="q">
-        <span class="lbl"><span id="dsTitle"></span><span id="askVerb" data-i18n="clickOn">Klicke auf</span><span id="askGrp"></span></span>
-        <span class="name" id="askName" aria-live="polite">–</span>
+        <span class="lbl eyebrow"><span id="dsTitle"></span><span id="askVerb" data-i18n="clickOn">Klicke auf</span><span id="askGrp"></span></span>
+        <span class="name"><span id="askName" aria-live="polite">–</span><span class="streak" id="streak" hidden></span></span>
       </div>
       <div class="stats">
         <div><span id="sProg">0 / 0</span><small data-i18n="stProg">Gebiete</small></div>
         <div><span id="sScore">–</span><small data-i18n="stScore">Treffer</small></div>
         <div><span id="sTime">0:00</span><small data-i18n="stTime">Zeit</small></div>
       </div>
+      <div class="prog" aria-hidden="true"><i id="progBar"></i></div>
     </div>
-    <div class="btns"><button class="ic" id="bLang" type="button" data-lang-toggle data-i18n-aria="lang" data-i18n-title="langTitle" aria-label="Sprache wechseln" title="Sprache wechseln"><span class="flag" aria-hidden="true"></span></button><button class="ic" id="bTheme" type="button" data-theme-toggle data-i18n-aria="theme" data-i18n-title="themeTitle" aria-label="Farbthema wechseln" title="Farbthema wechseln (hell/dunkel)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.29-.29-.44-.65-.44-1.12a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.55-2.5 5.55-5.55C21.97 6.01 17.46 2 12 2z"/><circle cx="13.5" cy="6.5" r="1" fill="currentColor"/><circle cx="17.5" cy="10.5" r="1" fill="currentColor"/><circle cx="8.5" cy="7.5" r="1" fill="currentColor"/><circle cx="6.5" cy="12.5" r="1" fill="currentColor"/></svg></button><button class="ic" id="bGear" type="button" data-i18n-aria="settings" data-i18n-title="settings" aria-label="Einstellungen" title="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
+    <div class="btns dock glass"><button class="ic" id="bLang" type="button" data-lang-toggle data-i18n-aria="lang" data-i18n-title="langTitle" aria-label="Sprache wechseln" title="Sprache wechseln"><span class="flag" aria-hidden="true"></span></button><button class="ic" id="bTheme" type="button" data-theme-toggle data-i18n-aria="theme" data-i18n-title="themeTitle" aria-label="Farbthema wechseln" title="Farbthema wechseln (hell/dunkel)"><span class="tgl" aria-hidden="true"><svg class="sun"><use href="#i-sun"/></svg><svg class="moon"><use href="#i-moon"/></svg></span></button><button class="ic" id="bGear" type="button" data-i18n-aria="settings" data-i18n-title="settings" aria-label="Einstellungen" title="Einstellungen"><svg aria-hidden="true"><use href="#i-gear"/></svg></button></div>
   </div>
   <div class="toast" id="toast"></div>
   <section class="panel" id="result" hidden>
-    <div class="card">
+    <div class="card glass">
+      <span class="eyebrow" id="resEyebrow"></span>
       <h2 id="resTitle" data-i18n="resDone">Geschafft!</h2>
-      <div class="big"><div><b id="resScore">0 %</b><span data-i18n="resScore">Trefferquote</span></div><div><b id="resTime">0:00</b><span data-i18n="resTime">Zeit</span></div></div>
+      <div class="res-head">
+        <div class="ringwrap"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="trk" cx="60" cy="60" r="54"/><circle class="val" id="resRing" cx="60" cy="60" r="54"/></svg><div class="rv"><b><span id="resScore">0</span><small>%</small></b><span class="eyebrow" data-i18n="resScore">Trefferquote</span></div></div>
+        <div class="res-side">
+          <div class="k"><b id="resTime">0:00</b><span class="eyebrow" data-i18n="resTime">Zeit</span></div>
+        </div>
+      </div>
+      <div class="dist" id="resDist"></div>
       <div class="legend" id="resLegend"></div>
       <ul class="miss" id="resMiss"></ul>
       <div class="best" id="resBest"></div>
-      <div class="row"><button class="btn pri" type="button" id="bMiss" data-i18n="practise">Fehler üben</button><button class="btn" type="button" id="bAgain" data-i18n="again">Nochmal</button><button class="btn soft" type="button" id="bLook" data-i18n="look">Karte ansehen</button><button class="btn soft" type="button" id="bResHome" data-i18n="mainMenu">Hauptmenü</button></div>
+      <div class="row"><button class="btn pri" type="button" id="bMiss" data-i18n="practise">Fehler üben</button><button class="btn ghost" type="button" id="bAgain" data-i18n="again">Nochmal</button><button class="btn" type="button" id="bLook" data-i18n="look">Karte ansehen</button><button class="btn" type="button" id="bResHome" data-i18n="mainMenu">Hauptmenü</button></div>
     </div>
   </section>
 </main>
 <div class="tip" id="tip"></div>
 
-<section class="home" id="home">
+<section class="home intro-in" id="home">
+  <div class="sky" aria-hidden="true"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
+  <div class="stars" aria-hidden="true"></div>
+  <div class="halo" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
   <div id="globe">
-    <header class="htitle"><h1 class="logo"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27" class="m-o"/><ellipse cx="32" cy="32" rx="12" ry="27" class="m-g"/><path d="M5 32H59" class="m-g"/><path d="M34.5 9 L44 9 L51.5 14.5 L53 23 L47 28.5 L40 27 L35.5 20 Z" class="m-r"/><circle cx="44" cy="18.5" r="2.6" class="m-p"/></svg><span>geo<b>quiz</b></span></h1><p class="sub" data-i18n="sub">Geografie lernen für GeoGuessr</p><p class="intro" data-i18n="intro">Lerne Landkreise und Regionen, um sie bei GeoGuessr schneller zu erkennen. Dreh den Globus und wähle ein farbig markiertes Land.</p><div class="chips" id="chips"></div></header>
-    <ul class="legend-g" data-i18n-aria="legAria" aria-label="Legende zum Globus"><li><span class="sw g-active"></span><span data-i18n="legActive">Im Quiz spielbar</span></li><li><span class="sw g-geo"></span><span data-i18n="legGeo">Kommt in GeoGuessr vor</span></li><li><span class="sw g-off"></span><span data-i18n="legOff">Nicht in GeoGuessr</span></li></ul><div class="gtip" id="gtip"></div><div class="toast" id="gtoast"></div>
+    <header class="htitle"><h1 class="logo"><svg class="mark" aria-hidden="true"><use href="#i-mark"/></svg><span>geo<b>quiz</b></span></h1><p class="sub" data-i18n="sub">Geografie lernen für GeoGuessr</p><p class="intro" data-i18n="intro">Lerne Landkreise und Regionen, um sie bei GeoGuessr schneller zu erkennen. Dreh den Globus und wähle ein farbig markiertes Land.</p><div class="chips" id="chips"></div></header>
+    <ul class="legend-g glass" data-i18n-aria="legAria" aria-label="Legende zum Globus"><li><span class="sw g-active"></span><span data-i18n="legActive">Im Quiz spielbar</span></li><li><span class="sw g-geo"></span><span data-i18n="legGeo">Kommt in GeoGuessr vor</span></li><li><span class="sw g-off"></span><span data-i18n="legOff">Nicht in GeoGuessr</span></li></ul><div class="gtip" id="gtip"></div><div class="toast" id="gtoast"></div>
   </div>
-  <aside class="hcard" data-i18n-aria="pickAria" aria-label="Land und Spiel wählen">
+  <aside class="hcard glass spot" data-i18n-aria="pickAria" aria-label="Land und Spiel wählen">
     <p class="empty" data-i18n="empty">Wähle ein farbig markiertes Land auf dem Globus.</p>
     <div id="info" hidden>
-      <h2 id="infoName"></h2>
+      <div class="ctitle"><span class="eyebrow" data-i18n="country">Land</span><h2 id="infoName"></h2></div>
       <p id="infoAvail"></p>
       <p id="infoGeo" class="geo"></p>
     </div>
     <form id="pick" hidden>
-      <h2 id="pickName"></h2>
-      <label class="field"><span data-i18n="level">Ebene</span><select id="selDs"></select></label>
-      <label class="field"><span id="grpLabel">Gebiet</span><select id="selGroup"></select></label>
+      <div class="ctitle"><span class="eyebrow" data-i18n="country">Land</span><h2 id="pickName"></h2></div>
+      <div class="field"><span class="flabel" data-i18n="level">Ebene</span><div class="seg" id="dsSeg" role="group"></div><select id="selDs" hidden></select></div>
+      <label class="field"><span class="flabel" id="grpLabel">Gebiet</span><select id="selGroup"></select></label>
       <label class="chk"><input type="checkbox" id="optMerge"> <span data-i18n="merge">Kreisfreie Städte mit gleichnamigem Landkreis zusammenfassen (z. B. München)</span></label>
       <div class="best" id="best"></div>
-      <div class="row"><button class="btn pri" type="submit" data-i18n="start">Spiel starten</button><button class="btn" type="button" id="bExplore" data-i18n="explore">Karte erkunden</button></div>
+      <div class="row"><button class="btn pri" type="submit"><span data-i18n="start">Spiel starten</span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button><button class="btn ghost" type="button" id="bExplore"><svg aria-hidden="true" style="transform:none"><use href="#i-compass"/></svg><span data-i18n="explore">Karte erkunden</span></button></div>
     </form>
   </aside>
-  <div class="hbtns"><button class="ic" id="bLang2" type="button" data-lang-toggle data-i18n-aria="lang" data-i18n-title="langTitle" aria-label="Sprache wechseln" title="Sprache wechseln"><span class="flag" aria-hidden="true"></span></button><button class="ic" id="bTheme2" type="button" data-theme-toggle data-i18n-aria="theme" data-i18n-title="themeTitle" aria-label="Farbthema wechseln" title="Farbthema wechseln (hell/dunkel)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.29-.29-.44-.65-.44-1.12a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.55-2.5 5.55-5.55C21.97 6.01 17.46 2 12 2z"/><circle cx="13.5" cy="6.5" r="1" fill="currentColor"/><circle cx="17.5" cy="10.5" r="1" fill="currentColor"/><circle cx="8.5" cy="7.5" r="1" fill="currentColor"/><circle cx="6.5" cy="12.5" r="1" fill="currentColor"/></svg></button><button class="ic" id="bGear2" type="button" data-i18n-aria="settings" data-i18n-title="settings" aria-label="Einstellungen" title="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
+  <div class="hbtns"><div class="dock glass"><button class="ic" id="bLang2" type="button" data-lang-toggle data-i18n-aria="lang" data-i18n-title="langTitle" aria-label="Sprache wechseln" title="Sprache wechseln"><span class="flag" aria-hidden="true"></span></button><button class="ic" id="bTheme2" type="button" data-theme-toggle data-i18n-aria="theme" data-i18n-title="themeTitle" aria-label="Farbthema wechseln" title="Farbthema wechseln (hell/dunkel)"><span class="tgl" aria-hidden="true"><svg class="sun"><use href="#i-sun"/></svg><svg class="moon"><use href="#i-moon"/></svg></span></button><button class="ic" id="bGear2" type="button" data-i18n-aria="settings" data-i18n-title="settings" aria-label="Einstellungen" title="Einstellungen"><svg aria-hidden="true"><use href="#i-gear"/></svg></button></div></div>
 </section>
 
 <section class="modal" id="settings" hidden>
-  <form class="card" id="setForm">
-    <h2 data-i18n="settings">Einstellungen</h2>
-    <label class="field"><span data-i18n="mapStyle">Kartenstil</span><select id="optStyle"><option value="road" data-i18n="road">Straßenkarte (mit Orten und Straßen)</option><option value="atlas" data-i18n="atlas">Leere Karte (nur Grenzen)</option></select></label>
+  <form class="card glass" id="setForm">
+    <h2><span data-i18n="settings">Einstellungen</span><button class="ic close" type="button" id="bSetClose" data-i18n-aria="close" aria-label="Schließen"><svg aria-hidden="true"><use href="#i-x"/></svg></button></h2>
+    <div class="field"><span class="flabel" data-i18n="appearance">Darstellung</span>
+      <div class="seg theme" id="themeSeg" role="group">
+        <button type="button" data-pref="system"><svg aria-hidden="true"><use href="#i-sys"/></svg><span data-i18n="themeSys">System</span></button>
+        <button type="button" data-pref="light"><svg aria-hidden="true"><use href="#i-sun"/></svg><span data-i18n="themeLight">Hell</span></button>
+        <button type="button" data-pref="dark"><svg aria-hidden="true"><use href="#i-moon"/></svg><span data-i18n="themeDark">Dunkel</span></button>
+      </div></div>
+    <label class="field"><span class="flabel" data-i18n="mapStyle">Kartenstil</span><select id="optStyle"><option value="road" data-i18n="road">Straßenkarte (mit Orten und Straßen)</option><option value="atlas" data-i18n="atlas">Leere Karte (nur Grenzen)</option></select></label>
+    <div class="group">
     <label class="chk"><input type="checkbox" id="optHard"> <span><span data-i18n="hard">Schwerer Modus</span> <span class="info" tabindex="0" role="img" data-i18n-aria="hardInfo">i<span class="infotip" data-i18n="hardInfo"></span></span></span></label>
     <label class="chk"><input type="checkbox" id="optLabels" checked> <span data-i18n="labels">Ortsnamen anzeigen (Straßenkarte)</span></label>
     <label class="chk"><input type="checkbox" id="optDots" checked> <span data-i18n="dots">Kleine Gebiete zusätzlich als Punkt anklickbar</span></label>
     <label class="chk"><input type="checkbox" id="optStates" checked> <span data-i18n="states">Grenzen der Bundesländer hervorheben</span></label>
     <label class="chk"><input type="checkbox" id="optGrp"> <span data-i18n="grp">Bundesland beim Namen anzeigen</span></label>
+    </div>
     <p class="best" id="setNote"></p>
     <p class="best ver"></p>
     <div class="row"><button class="btn pri" type="submit" data-i18n="done">Fertig</button></div>
   </form>
 </section>
 <script src="vendor/maplibre-gl.js"></script>
-<script src="i18n.js?v=0.7.0-dev"></script>
-<script src="app.js?v=0.7.0-dev"></script>
+<script src="i18n.js?v=0.7.0-exp"></script>
+<script src="app.js?v=0.7.0-exp"></script>
 </body>
 </html>
