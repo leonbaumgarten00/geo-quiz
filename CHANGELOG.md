@@ -20,6 +20,8 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - Indonesien und Philippinen leuchten auf dem Globus als spielbar
 - Datensätze können in `datasets.json` unter `labels` eigene Texte für „Zusammenfassen“, „Grenzen hervorheben“ und „Gruppe beim Namen“ setzen
 - Globus: nur das angewählte Land leuchtet und pulsiert, die übrigen spielbaren Länder sind nur farblich abgehoben
+- Fehler behoben: Beim Erkunden (und „Karte ansehen“ nach einer Runde) war der Name des angeklickten Gebiets hinter der Frageleiste verdeckt. Er steht jetzt groß in der Leiste, darüber Land und Gruppe; Meldungen erscheinen immer unter der Leiste
+- Fehler behoben: Konsolenfehler beim Überfahren der Karte nach einem Wechsel der Ebene
 
 ## 0.6.0 – 2026-12-04
 - Neues Design: Logo „geoquiz“ mit Favicon, Schriften Space Grotesk und Inter
