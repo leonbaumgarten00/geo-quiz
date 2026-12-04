@@ -36,12 +36,12 @@
   --bg:#f4f1ea;--panel:#fff;--raised:#ece7dc;--line:#ddd6c8;--line2:#c9c1b1;--muted:#5a666b;--ink:#18262c;
   --acc:#0e7c86;--acc-h:#0b6a73;--on-acc:#fff;--acc-soft:#0e7c861a;--acc-ink:#0b5f67;
   --fail:#d2453f;--ok:#2fae82;--shadow:0 10px 30px #18262c1f;--scrim:#18262c66;
-  --m-o:#fff;--m-s:#18262c;--m-g:#18262c66;--space-acc:#5ccad3;--g-active:#0e7c86;--g-geo:#ece6d9;--g-off:#8e9995}
+  --m-o:#fff;--m-s:#18262c;--m-g:#18262c66;--space-acc:#5ccad3;--g-active:#0e7c86;--g-geo:#ece6d9;--g-off:#8e9995;--sp:#8a4fd1;--sp-soft:#8a4fd11a}
 :root[data-theme=dark]{color-scheme:dark;
   --bg:#0c1524;--panel:#15223a;--raised:#1c2b47;--line:#2a3b5c;--line2:#3a4e74;--muted:#9aabc8;--ink:#eef3fa;
   --acc:#6cc4ff;--acc-h:#94d4ff;--on-acc:#06223a;--acc-soft:#6cc4ff1f;--acc-ink:#bfe3ff;
   --fail:#e04f4f;--ok:#3ccb9a;--shadow:0 12px 32px #0008;--scrim:#050a12b3;
-  --m-o:#15223a;--m-s:#eef3fa;--m-g:#eef3fa66;--space-acc:#6cc4ff;--g-active:#6cc4ff;--g-geo:#3d5d90;--g-off:#252d3b}
+  --m-o:#15223a;--m-s:#eef3fa;--m-g:#eef3fa66;--space-acc:#6cc4ff;--g-active:#6cc4ff;--g-geo:#3d5d90;--g-off:#252d3b;--sp:#c9a2ff;--sp-soft:#c9a2ff24}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden;height:100dvh}
@@ -71,6 +71,9 @@ h1,h2,.disp{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em}
 .ic .mark{width:30px;height:30px}
 .flag{width:26px;height:17px;border-radius:3px;background:url(flags/de.svg) center/cover;box-shadow:0 0 0 1px #0003}
 :root[lang=en] .flag{background-image:url(flags/gb.svg)}
+.field select.special{border-color:var(--sp);box-shadow:0 0 0 2px var(--sp-soft);color:var(--sp)}
+option.sp{color:var(--sp);font-weight:600}
+.spnote{margin:-6px 0 14px;padding:8px 10px;border-radius:8px;background:var(--sp-soft);border-left:3px solid var(--sp);font-size:13px;color:var(--ink)}
 .field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px;font-size:14px;color:var(--muted)}
 select{min-height:46px;font-size:15px;font-weight:500;padding:0 12px;border-radius:12px;border:1px solid var(--line2);background:var(--bg);color:var(--ink)}
 label.chk{display:flex;flex-direction:row-reverse;justify-content:space-between;gap:16px;align-items:center;min-height:52px;border-bottom:1px solid var(--line);font-size:15px;cursor:pointer}
@@ -236,6 +239,7 @@ label.chk input:checked::after{transform:translateX(18px)}
     <form id="pick" hidden>
       <h2 id="pickName"></h2>
       <label class="field"><span data-i18n="level">Ebene</span><select id="selDs"></select></label>
+      <p id="dsNote" class="spnote" hidden></p>
       <label class="field"><span id="grpLabel">Gebiet</span><select id="selGroup"></select></label>
       <label class="chk"><input type="checkbox" id="optMerge"> <span data-i18n="merge">Kreisfreie Städte mit gleichnamigem Landkreis zusammenfassen (z. B. München)</span></label>
       <div class="best" id="best"></div>

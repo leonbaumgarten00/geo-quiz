@@ -33,5 +33,11 @@ mit einem an `to_quizjson.py` angelehnten Skript nach `docs/data/<id>.json` schr
 - Philippinen: geoBoundaries gbOpen PHL ADM2/ADM3 (Quelle PSA, NAMRIA, OCHA; CC BY 3.0 IGO). Provinzen aus Gemeinden zusammengesetzt,
   Maguindanao nach RA 11550 (2022) geteilt, Compostela Valley → Davao de Oro, unabhängige Städte zur umgebenden Provinz, NCR als „Metro Manila“.
 - Nachbarländer und Globus: Natural Earth (gemeinfrei). Bauskript: `scripts/build_id_ph.sh` (lädt die Rohdaten selbst nach `data/raw/gb/`).
+- Brasilien: IBGE-Gemeinden (2020) via geoBoundaries BRA ADM2 (CC BY 3.0 IGO), zu Bundesstaaten und DDD-Bereichen zusammengesetzt.
+  Bundesstaat und DDD je Gemeinde aus github.com/kelvins/municipios-brasileiros (MIT, Daten von IBGE und Anatel).
+- Argentinien: IGN-Departamentos (2020) via geoBoundaries ARG ADM2 (CC BY 3.0 IGO), Provinzzuordnung über Natural Earth; ohne Falklandinseln, Südgeorgien und Antarktis.
+- Peru: IGN-Provinzen (2020) via geoBoundaries PER ADM2 (CC BY 3.0 IGO). USA: U.S. Census Bureau TIGER (2018, gemeinfrei).
+  Kanada: Statistics Canada (2023, Open Government Licence – Canada). Mexiko: INEGI (2020, CC BY 3.0 IGO). Alle via geoBoundaries.
+  Bauskript: `scripts/build_americas.sh`.
 - Hintergrundkarte: OpenFreeMap, © OpenMapTiles, Daten © OpenStreetMap-Mitwirkende (ODbL).
 - MapLibre GL JS: BSD-3-Clause, siehe `docs/vendor/LICENSE.txt`.
