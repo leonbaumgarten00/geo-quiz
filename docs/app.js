@@ -4,10 +4,24 @@
 {
 const $ = id => document.getElementById(id);
 const LABEL = {ok1: 'Beim 1. Versuch', ok2: 'Beim 2. Versuch', ok3: 'Beim 3. Versuch', fail: 'Nicht gefunden'};
-const COLORS = {ok1: '#4caf6a', ok2: '#f5d24b', ok3: '#f09a36', fail: '#d8403a', wrong: '#7d1f1b'};
+// Farben je Darstellung: hell = „Papieratlas“, dunkel = „Gletscher“ (siehe index.html, data-theme)
+const FEED = {
+  light: {ok1: '#2fae82', ok2: '#d9b44a', ok3: '#e07a2e', fail: '#d2453f', wrong: '#8e1f1b'},
+  dark:  {ok1: '#3ccb9a', ok2: '#e8c66a', ok3: '#ee8a3a', fail: '#e04f4f', wrong: '#9e2b2b'}};
+const PAL = {
+  light: {sea: '#bfd9dc', todo: '#f3eee3', hover: '#cfe6e8', off: '#ddd6c8', mask: '#e3ddd0', maskLine: '#c9c1b1',
+          kLine: '#a89f8c', lLine: '#5a666b', bLine: '#18262c', dot: '#18262c',
+          ocean: '#c9dfe2', land: '#e6e0d3', landHover: '#d6cfbf', edge: '#b4ab98', active: '#0e7c86', activeHover: '#12959f', glow: '#6fc3ca'},
+  dark:  {sea: '#0e1a2c', todo: '#2d4064', hover: '#3f5f8f', off: '#1b2840', mask: '#18243a', maskLine: '#2a3b5c',
+          kLine: '#0c1524', lLine: '#9aabc8', bLine: '#eef3fa', dot: '#0c1524',
+          ocean: '#13233b', land: '#2a3b5c', landHover: '#3a4e74', edge: '#0c1524', active: '#6cc4ff', activeHover: '#a6dcff', glow: '#6cc4ff'}};
+// Straßenkarte bleibt hell, darum dort in beiden Darstellungen dieselben Linienfarben
+const ROADC = {hover: 'rgba(14,124,134,0.28)', off: 'rgba(90,90,90,0.35)', kLine: '#5f7b86', lLine: '#2f4550', bLine: '#18262c', dot: '#18262c'};
+const theme = () => document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+let COLORS = FEED[theme()];
 // Straßenkarte: OpenFreeMap (OpenStreetMap-Daten, ohne API-Schlüssel)
 const ROAD_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
-const ATLAS_STYLE = {version: 8, sources: {}, layers: [{id: 'sea', type: 'background', paint: {'background-color': '#2f6f7e'}}]};
+const atlasStyle = () => ({version: 8, sources: {}, layers: [{id: 'sea', type: 'background', paint: {'background-color': PAL[theme()].sea}}]});
 // Ebenen der Straßenkarte, die für das Quiz nichts bringen, aber Leistung kosten (Gebäude, POIs, Relief …)
 const DROP = /^(building|poi_|road_one_way|aeroway|airport|landuse_(pitch|track|cemetery|hospital|school)|park_outline|natural_earth|.*hatching|road_area_pattern|highway-name-(path|minor)|highway-shield-us|road_shield_us|water_name|tunnel_(path|service|minor))/;
 const APP_VERSION = '0.6.0-dev';   // siehe CHANGELOG.md; auf dev mit Zusatz „-dev“
@@ -28,6 +42,7 @@ const state = new Map();   // Roh-ID -> Status (todo/off/ok1…/fail)
 async function init() {
   for (const el of document.querySelectorAll('.ver')) el.textContent = 'Version ' + APP_VERSION;
   const st = store.get('gq.style'); if (st) $('optStyle').value = st;
+  $('optTheme').value = store.get('gq.theme') || 'system';
   for (const [k, id] of OPTS) { const v = store.get('gq.' + k); if (v !== null) $(id).checked = v; }
   catalog = await (await fetch('data/datasets.json?v=' + V)).json();
   const countries = [...new Map(catalog.map(c => [c.country, c.countryName])).entries()];
@@ -40,20 +55,35 @@ async function init() {
 }
 
 // ---------- Hauptmenü: Globus ----------
-let globe = null, spin = true, spinT = 0;
+let globe = null, spin = true, spinT = 0, globeActive = [];
+function landColor(active) {
+  const c = PAL[theme()], hov = ['boolean', ['feature-state', 'hover'], false];
+  return ['case', ['in', ['get', 'id'], ['literal', active]], ['case', hov, c.activeHover, c.active], hov, c.landHover, c.land];
+}
+// Darstellung gewechselt (Einstellung oder System): Globus umfärben, Karte mit neuen Farben neu aufbauen
+addEventListener('themechange', () => {
+  COLORS = FEED[theme()];
+  if (globe && globe.isStyleLoaded()) {
+    const c = PAL[theme()];
+    globe.setPaintProperty('ocean', 'background-color', c.ocean);
+    globe.setPaintProperty('land', 'fill-color', landColor(globeActive));
+    globe.setPaintProperty('edge', 'line-color', c.edge);
+    globe.setPaintProperty('glow', 'line-color', c.glow);
+  }
+  if (map) { ready = false; styleReady = false; map.setMaxBounds(null); map.setStyle(styleUrl()); }
+});
 function initGlobe(active) {
   globe = new maplibregl.Map({container: 'globe', center: [10, 30], zoom: 1.4, minZoom: 0.8, maxZoom: 5,
     attributionControl: {compact: true, customAttribution: 'Natural Earth'}, dragRotate: false, touchPitch: false,
     style: {version: 8, projection: {type: 'globe'},
       sources: {w: {type: 'geojson', data: 'data/world.json?v=' + V, promoteId: 'id'}},
       layers: [
-        {id: 'ocean', type: 'background', paint: {'background-color': '#0f3d52'}},
-        {id: 'land', type: 'fill', source: 'w', paint: {'fill-color': ['case',
-          ['in', ['get', 'id'], ['literal', active]], ['case', ['boolean', ['feature-state', 'hover'], false], '#ffe380', '#f5d24b'],
-          ['boolean', ['feature-state', 'hover'], false], '#55626a', '#39444b']}},
-        {id: 'edge', type: 'line', source: 'w', paint: {'line-color': '#1b252b', 'line-width': 0.6}},
+        {id: 'ocean', type: 'background', paint: {'background-color': PAL[theme()].ocean}},
+        {id: 'land', type: 'fill', source: 'w', paint: {'fill-color': landColor(active)}},
+        {id: 'edge', type: 'line', source: 'w', paint: {'line-color': PAL[theme()].edge, 'line-width': 0.6}},
         {id: 'glow', type: 'line', source: 'w', filter: ['in', ['get', 'id'], ['literal', active]],
-          paint: {'line-color': '#ffe27a', 'line-width': 9, 'line-blur': 7, 'line-opacity': 0.8}}]}});
+          paint: {'line-color': PAL[theme()].glow, 'line-width': 9, 'line-blur': 7, 'line-opacity': 0.8}}]}});
+  globeActive = active;
   globe.touchZoomRotate.disableRotation();
   // Leuchten pulsieren lassen und langsam drehen, bis jemand den Globus anfasst
   let t = 0;
@@ -111,7 +141,7 @@ async function loadDs(id) {
   rebuild(store.get('gq.group.' + ds.id));
   if (map) { map.setMaxBounds(null); map.setStyle(styleUrl()); }
 }
-const styleUrl = () => $('optStyle').value === 'road' ? ROAD_STYLE : ATLAS_STYLE;
+const styleUrl = () => $('optStyle').value === 'road' ? ROAD_STYLE : atlasStyle();
 function ensureMap() {
   if (map) return;
   map = new maplibregl.Map({container: 'map', style: styleUrl(), bounds: ds.bounds,
@@ -148,7 +178,7 @@ function onStyle() {
 }
 function addLayers() {
   if (!ds || !styleReady || map.getSource('kreise')) { if (map.getSource('kreise')) applyOptions(); return; }
-  const road = $('optStyle').value === 'road';
+  const road = $('optStyle').value === 'road', c = road ? ROADC : PAL[theme()];
   map.addSource('kreise', {type: 'geojson', data: ds.kreise, promoteId: 'id'});
   map.addSource('laender', {type: 'geojson', data: ds.laender});
   map.addSource('mask', {type: 'geojson', data: ds.mask});
@@ -158,22 +188,22 @@ function addLayers() {
   const fs = k => ['feature-state', k];
   const fill = ['match', ['coalesce', fs('s'), 'todo'],
     'ok1', COLORS.ok1, 'ok2', COLORS.ok2, 'ok3', COLORS.ok3, 'fail', COLORS.fail,
-    'off', road ? 'rgba(90,90,90,0.35)' : '#9e9a8a', road ? 'rgba(0,0,0,0)' : '#eadcb4'];
+    'off', c.off, road ? 'rgba(0,0,0,0)' : c.todo];
   const color = ['case', ['boolean', fs('wrong'), false], COLORS.wrong, ['boolean', fs('blink'), false], COLORS.fail,
-    ['boolean', fs('hover'), false], ['match', ['coalesce', fs('s'), 'todo'], 'todo', road ? 'rgba(66,133,244,0.25)' : '#d6c48f', fill], fill];
+    ['boolean', fs('hover'), false], ['match', ['coalesce', fs('s'), 'todo'], 'todo', c.hover, fill], fill];
   const before = road ? firstSymbolLayer() : undefined;
   // Leere Karte: Nachbarländer als graue Landfläche (die Straßenkarte zeigt sie selbst)
   if (!road) {
-    map.addLayer({id: 'mask-fill', type: 'fill', source: 'mask', paint: {'fill-color': '#4f6168', 'fill-antialias': false}});
-    map.addLayer({id: 'mask-line', type: 'line', source: 'mask', paint: {'line-color': '#7d8e93', 'line-width': 1}});
+    map.addLayer({id: 'mask-fill', type: 'fill', source: 'mask', paint: {'fill-color': c.mask, 'fill-antialias': false}});
+    map.addLayer({id: 'mask-line', type: 'line', source: 'mask', paint: {'line-color': c.maskLine, 'line-width': 1}});
   }
   map.addLayer({id: 'k-fill', type: 'fill', source: 'kreise', paint: {'fill-color': color, 'fill-opacity': road ? 0.62 : 1}}, before);
-  map.addLayer({id: 'k-line', type: 'line', source: 'kreise', paint: {'line-color': road ? '#7b6c8f' : '#8b7b55', 'line-width': road ? 0.9 : 0.7}}, before);
+  map.addLayer({id: 'k-line', type: 'line', source: 'kreise', paint: {'line-color': c.kLine, 'line-width': road ? 0.9 : 0.7}}, before);
   // Staatsgrenze deutlich dicker als die Grenzen der Bundesländer
-  map.addLayer({id: 'l-line', type: 'line', source: 'laender', paint: {'line-color': road ? '#4a3d5c' : '#3b301b', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 1.2, 9, 2.2], 'line-dasharray': [3, 1.5]}}, before);
-  map.addLayer({id: 'b-line', type: 'line', source: 'border', layout: {'line-join': 'round'}, paint: {'line-color': road ? '#3a2d4d' : '#2a2112', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 3, 9, 5]}}, before);
+  map.addLayer({id: 'l-line', type: 'line', source: 'laender', paint: {'line-color': c.lLine, 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 1.2, 9, 2.2], 'line-dasharray': [3, 1.5]}}, before);
+  map.addLayer({id: 'b-line', type: 'line', source: 'border', layout: {'line-join': 'round'}, paint: {'line-color': c.bLine, 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 3, 9, 5]}}, before);
   map.addLayer({id: 'd-circle', type: 'circle', source: 'dots', paint: {
-    'circle-radius': 5, 'circle-stroke-width': 1.2, 'circle-stroke-color': '#3b301b',
+    'circle-radius': 5, 'circle-stroke-width': 1.2, 'circle-stroke-color': c.dot,
     'circle-opacity': ['match', ['coalesce', fs('s'), 'todo'], 'off', 0, 1], 'circle-stroke-opacity': ['match', ['coalesce', fs('s'), 'todo'], 'off', 0, 1],
     'circle-color': ['case', ['boolean', fs('wrong'), false], COLORS.wrong, ['boolean', fs('blink'), false], COLORS.fail,
       ['match', ['coalesce', fs('s'), 'todo'], 'ok1', COLORS.ok1, 'ok2', COLORS.ok2, 'ok3', COLORS.ok3, 'fail', COLORS.fail, '#ffffff']]}});
@@ -360,6 +390,7 @@ $('setForm').onsubmit = e => { e.preventDefault(); $('settings').hidden = true; 
 $('settings').onclick = e => { if (e.target === $('settings')) $('settings').hidden = true; };
 $('optStyle').onchange = () => { store.set('gq.style', $('optStyle').value); applyOptions(); if (map) { ready = false; styleReady = false; map.setMaxBounds(null); map.setStyle(styleUrl()); } };
 for (const [k, id] of OPTS) $(id).addEventListener('change', () => { store.set('gq.' + k, $(id).checked); applyOptions(); });
+$('optTheme').onchange = () => { store.set('gq.theme', $('optTheme').value); applyTheme(); };
 $('optMerge').addEventListener('change', () => { if (g.mode !== 'play') rebuild(); });
 $('bAgain').onclick = () => start();
 $('bMiss').onclick = () => start(g.lastMiss);

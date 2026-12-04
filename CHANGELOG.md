@@ -9,6 +9,10 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - `main` ist die Version unter https://leonbaumgarten00.github.io/geo-quiz/.
 
 ## 0.6.0 (in Arbeit auf dev)
+- Neues Design: Logo „geoquiz“ mit Favicon, Schriften Space Grotesk und Inter
+- Helle Darstellung „Papieratlas“ (Papier und Petrol) und dunkle Darstellung „Gletscher“ (Nachtblau und Eisblau), umschaltbar in den Einstellungen (Standard: wie im System)
+- Spielansicht: schwebende Aufgabenleiste mit Statistik über der Karte, Schalter statt Häkchen in den Einstellungen
+- Karten- und Globusfarben passen sich der Darstellung an
 
 ## 0.5.0 – 2026-12-04
 - Versionsnummer im Hauptmenü und in den Einstellungen
