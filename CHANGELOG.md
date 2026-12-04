@@ -8,6 +8,8 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - Erst nach Leons Bestätigung wird `dev` in `main` übernommen, der Zusatz `-dev` entfernt und die Version als Tag `vX.Y.Z` markiert.
 - `main` ist die Version unter https://leonbaumgarten00.github.io/geo-quiz/.
 
+## 0.7.0 (in Arbeit auf dev)
+
 ## 0.6.0 – 2026-12-04
 - Neues Design: Logo „geoquiz“ mit Favicon, Schriften Space Grotesk und Inter
 - Helle Darstellung „Papieratlas“ (Papier und Petrol) und dunkle Darstellung „Gletscher“ (Nachtblau und Eisblau), umschaltbar in den Einstellungen (Standard: wie im System)
