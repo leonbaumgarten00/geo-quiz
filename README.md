@@ -28,5 +28,10 @@ mit einem an `to_quizjson.py` angelehnten Skript nach `docs/data/<id>.json` schr
 - Kreisgrenzen: Verwaltungsgebiete 1:250 000 (VG250), Stand 01.01.2020, © GeoBasis-DE / BKG, Datenlizenz Deutschland – Namensnennung 2.0 (dl-de/by-2-0).
   Vorvereinfachte Fassung aus github.com/jgehrcke/covid-19-germany-gae (`geodata/DE-counties.geojson`), weiter vereinfacht.
   Änderung: Eisenach (16056) in den Wartburgkreis (16063) eingegliedert (Gebietsreform 1.7.2021).
+- Indonesien: geoBoundaries gbOpen IDN ADM2 (Quelle BPS, WFP, OCHA ROAP; CC BY 3.0 IGO) und ADM1 (OpenStreetMap, ODbL) zur Provinzzuordnung.
+  Änderungen: Namen auf heutige amtliche Schreibweise gebracht (z. B. Toba, Pasangkayu, Kepulauan Tanimbar), Papua-Provinzen nach UU 14–16 und 29/2022 neu zugeordnet, Seen entfernt.
+- Philippinen: geoBoundaries gbOpen PHL ADM2/ADM3 (Quelle PSA, NAMRIA, OCHA; CC BY 3.0 IGO). Provinzen aus Gemeinden zusammengesetzt,
+  Maguindanao nach RA 11550 (2022) geteilt, Compostela Valley → Davao de Oro, unabhängige Städte zur umgebenden Provinz, NCR als „Metro Manila“.
+- Nachbarländer und Globus: Natural Earth (gemeinfrei). Bauskript: `scripts/build_id_ph.sh` (lädt die Rohdaten selbst nach `data/raw/gb/`).
 - Hintergrundkarte: OpenFreeMap, © OpenMapTiles, Daten © OpenStreetMap-Mitwirkende (ODbL).
 - MapLibre GL JS: BSD-3-Clause, siehe `docs/vendor/LICENSE.txt`.

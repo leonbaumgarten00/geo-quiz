@@ -15,6 +15,10 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - Deutschland: neue Ebene „Bundesländer“ (16), wählbar unter „Ebene“; Stadtstaaten haben einen Klickpunkt, Gebietsauswahl und Zusammenfassen entfallen hier
 - Datensätze können `dotMax` (km²) setzen: bis zu dieser Fläche bekommt ein Gebiet einen Klickpunkt
 - Quellenangabe der Karte wechselt jetzt mit dem gewählten Datensatz
+- Indonesien: Ebenen „Provinzen“ (38, mit den neuen Papua-Provinzen von 2022, Gruppen nach Inselgruppen) und „Kabupaten & Kota“ (514, Gruppen nach Provinz; Kota mit gleichnamigem Kabupaten zusammenfassbar, 25 Paare)
+- Philippinen: Ebene „Provinzen“ (82 Provinzen und Metro Manila, Gruppen nach den 18 Regionen; Maguindanao del Norte/del Sur seit 2022, Negros Island Region seit 2024, Sulu bei Zamboanga Peninsula seit 2025)
+- Indonesien und Philippinen leuchten auf dem Globus als spielbar
+- Datensätze können in `datasets.json` unter `labels` eigene Texte für „Zusammenfassen“, „Grenzen hervorheben“ und „Gruppe beim Namen“ setzen
 
 ## 0.6.0 – 2026-12-04
 - Neues Design: Logo „geoquiz“ mit Favicon, Schriften Space Grotesk und Inter
