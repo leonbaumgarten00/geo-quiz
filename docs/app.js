@@ -303,7 +303,7 @@ function updateDots() {
 const dotMax = () => ds.dotMax || 250;   // Gebiete unter dieser Fläche (km²) bekommen einen Klickpunkt
 function setFS(raw, obj) { if (!ready) return; map.setFeatureState({source: 'kreise', id: raw}, obj); if (rawById.get(raw).area < dotMax()) map.setFeatureState({source: 'dots', id: raw}, obj); }
 function setCls(id, s) { for (const m of members.get(id)) { state.set(m, s); setFS(m, {s}); } }
-function setFlag(id, flag, on) { for (const m of members.get(id)) setFS(m, {[flag]: on}); }
+function setFlag(id, flag, on) { for (const m of members.get(id) || []) setFS(m, {[flag]: on}); }
 // Schwerer Modus: während der Runde bleiben gefundene Gebiete unmarkiert
 const hidden = () => g.mode === 'play' && g.hard;
 function paint() { for (const r of regions) setCls(r.id, !g.scopeSet.has(r.id) ? 'off' : (!hidden() && g.res[r.id]) || 'todo'); }
@@ -359,7 +359,7 @@ function next() {
   g.cur = g.queue.shift() || null; g.tries = 0;
   if (!g.cur) return finish();
   const r = byId.get(g.cur);
-  g.ask = null; $('askName').textContent = r.name;
+  g.ask = null; $('askName').textContent = r.name; $('askVerb').hidden = false;
   $('askGrp').textContent = $('optGrp').checked ? r.group : '';
 }
 function answer(id) {
@@ -397,7 +397,7 @@ function renderResult() {
   $('bMiss').hidden = !miss.length; $('bMiss').textContent = t('practiseN', {n: miss.length});
   $('resBest').textContent = !best ? '' : best.kind === 'bestWas' ? t('bestWas', {s: best.b.score, t: fmt(best.b.time)}) : t(best.kind);
 }
-function setAsk(k) { g.ask = k; $('askName').textContent = t(k); }
+function setAsk(k) { g.ask = k; $('askName').textContent = t(k); $('askVerb').hidden = true; }
 function finish() {
   g.mode = 'done'; clearInterval(g.timer); tick(); $('toast').classList.remove('on'); paint();
   const n = g.scope.length, good = g.scope.filter(id => g.res[id] !== 'fail').length;
@@ -422,7 +422,9 @@ function finish() {
 // ---------- Anzeige ----------
 const toastT = {};
 function toast(msg, info, el = 'toast') {
-  const t = $(el); t.textContent = msg; t.classList.add('on'); t.classList.toggle('info', !!info);
+  const t = $(el), ask = document.querySelector('.ask');
+  if (el === 'toast' && ask && $('home').hidden) t.style.top = ask.getBoundingClientRect().bottom - $('wrap').getBoundingClientRect().top + 10 + 'px';
+  t.textContent = msg; t.classList.add('on'); t.classList.toggle('info', !!info);
   clearTimeout(toastT[el]); toastT[el] = setTimeout(() => t.classList.remove('on'), 1800);
 }
 function stats() {
@@ -456,7 +458,10 @@ function regionAt(point) {
 function onClick(e) {
   const id = regionAt(e.point); if (!id) return;
   if (g.mode === 'play') answer(id);
-  else if ($('result').hidden) toast(byId.get(id).name, true);
+  else if ($('result').hidden) {   // Erkunden/Ergebnis ansehen: Name groß in der Leiste oben, Gruppe darüber
+    const r = byId.get(id); g.ask = null;
+    $('askName').textContent = r.name; $('askGrp').textContent = r.group || '';
+  }
 }
 let hovered = null;
 function onHover(e) {
