@@ -18,6 +18,8 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - Hauptmenü: Globus über den ganzen Bildschirm, schwebende Kachel nur für das gewählte Land, Erklärtext und Länderauswahl unter dem Logo, dunkleres Meer in der hellen Darstellung
 - Knopf zum Wechseln des Farbthemas (hell/dunkel) neben dem Zahnrad, im Hauptmenü und im Spiel; die Auswahl „Darstellung“ in den Einstellungen entfällt
 - „Kreisfreie Städte zusammenfassen“ jetzt in der Länder-Kachel statt in den allgemeinen Einstellungen
+- Sprachen Deutsch und Englisch: Knopf mit Landesflagge neben Farbthema und Zahnrad, alle Texte übersetzt (Gebietsnamen bleiben in der Landessprache), Startsprache nach Browsereinstellung
+- Hauptmenü startet ohne vorgewähltes Land
 - Karte lässt oben Platz für die Aufgabenleiste, damit nichts verdeckt wird
 
 ## 0.5.0 – 2026-12-04
