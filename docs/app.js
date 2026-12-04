@@ -11,7 +11,7 @@ const FEED = {
 const PAL = {
   light: {sea: '#bfd9dc', todo: '#f3eee3', hover: '#cfe6e8', off: '#ddd6c8', mask: '#e3ddd0', maskLine: '#c9c1b1',
           kLine: '#a89f8c', lLine: '#5a666b', bLine: '#18262c', dot: '#18262c',
-          ocean: '#a9cfd6', land: '#ece6d9', landHover: '#ddd5c4', edge: '#a99f8b', active: '#0e7c86', activeHover: '#12959f', glow: '#6fc3ca'},
+          ocean: '#245e74', land: '#ece6d9', landHover: '#ddd5c4', edge: '#a99f8b', active: '#0e7c86', activeHover: '#12959f', glow: '#6fc3ca'},
   dark:  {sea: '#0e1a2c', todo: '#2d4064', hover: '#3f5f8f', off: '#1b2840', mask: '#18243a', maskLine: '#2a3b5c',
           kLine: '#0c1524', lLine: '#9aabc8', bLine: '#eef3fa', dot: '#0c1524',
           ocean: '#13233b', land: '#2a3b5c', landHover: '#3a4e74', edge: '#0c1524', active: '#6cc4ff', activeHover: '#a6dcff', glow: '#6cc4ff'}};
@@ -42,7 +42,6 @@ const state = new Map();   // Roh-ID -> Status (todo/off/ok1…/fail)
 async function init() {
   for (const el of document.querySelectorAll('.ver')) el.textContent = 'Version ' + APP_VERSION;
   const st = store.get('gq.style'); if (st) $('optStyle').value = st;
-  $('optTheme').value = store.get('gq.theme') || 'system';
   for (const [k, id] of OPTS) { const v = store.get('gq.' + k); if (v !== null) $(id).checked = v; }
   catalog = await (await fetch('data/datasets.json?v=' + V)).json();
   const countries = [...new Map(catalog.map(c => [c.country, c.countryName])).entries()];
@@ -90,7 +89,12 @@ function initGlobe(active) {
   globeActive = active;
   globe.touchZoomRotate.disableRotation();
   // Platz für die große Überschrift oben lassen
-  const pad = () => { const h = document.querySelector('.htitle').offsetHeight; if (h) globe.setPadding({top: Math.round(h * 0.8), left: 0, right: 0, bottom: 0}); };
+  // Platz für Überschrift (oben) und schwebende Länder-Kachel (rechts, nur auf breiten Bildschirmen) lassen
+  const pad = () => {
+    const h = document.querySelector('.htitle').offsetHeight, card = document.querySelector('.hcard');
+    const right = getComputedStyle(card).position === 'absolute' ? card.offsetWidth + 24 : 0;
+    if (h) globe.setPadding({top: Math.round(h * 0.6), left: 0, right, bottom: 0});
+  };
   pad(); addEventListener('resize', pad);
   // Leuchten pulsieren lassen und langsam drehen, bis jemand den Globus anfasst
   let t = 0;
@@ -397,13 +401,14 @@ $('bExplore').onclick = explore;
 $('selDs').onchange = () => loadDs($('selDs').value);
 $('selGroup').onchange = () => rebuild();
 $('bHome').onclick = showHome; $('bResHome').onclick = showHome;
-const openSettings = () => { $('setNote').textContent = g.mode === 'play' ? 'Zusammenfassen wirkt ab dem nächsten Spiel.' : ''; $('settings').hidden = false; };
+const openSettings = () => { $('settings').hidden = false; };
 $('bGear').onclick = openSettings; $('bGear2').onclick = openSettings;
 $('setForm').onsubmit = e => { e.preventDefault(); $('settings').hidden = true; };
 $('settings').onclick = e => { if (e.target === $('settings')) $('settings').hidden = true; };
 $('optStyle').onchange = () => { store.set('gq.style', $('optStyle').value); applyOptions(); if (map) { ready = false; styleReady = false; map.setMaxBounds(null); map.setStyle(styleUrl()); } };
 for (const [k, id] of OPTS) $(id).addEventListener('change', () => { store.set('gq.' + k, $(id).checked); applyOptions(); });
-$('optTheme').onchange = () => { store.set('gq.theme', $('optTheme').value); applyTheme(); };
+// Farbthema-Knöpfe (Hauptmenü und Spiel): hell ↔ dunkel, die Wahl wird gespeichert und gilt vor der Systemeinstellung
+for (const b of document.querySelectorAll('[data-theme-toggle]')) b.onclick = () => { store.set('gq.theme', theme() === 'dark' ? 'light' : 'dark'); applyTheme(); };
 $('optMerge').addEventListener('change', () => { if (g.mode !== 'play') rebuild(); });
 $('bAgain').onclick = () => start();
 $('bMiss').onclick = () => start(g.lastMiss);

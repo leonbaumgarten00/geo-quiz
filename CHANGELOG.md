@@ -15,6 +15,9 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - Karten- und Globusfarben passen sich der Darstellung an
 - Hauptmenü: Globus schwebt vor einem Sternenhimmel mit Milchstraße und Sternhaufen (auch in der hellen Darstellung), große Überschrift „geoquiz“
 - App-Logo als Icon im Browser-Tab (SVG und PNG), als Homescreen-Icon (Apple) und im Web-App-Manifest
+- Hauptmenü: Globus über den ganzen Bildschirm, schwebende Kachel nur für das gewählte Land, Erklärtext und Länderauswahl unter dem Logo, dunkleres Meer in der hellen Darstellung
+- Knopf zum Wechseln des Farbthemas (hell/dunkel) neben dem Zahnrad, im Hauptmenü und im Spiel; die Auswahl „Darstellung“ in den Einstellungen entfällt
+- „Kreisfreie Städte zusammenfassen“ jetzt in der Länder-Kachel statt in den allgemeinen Einstellungen
 - Karte lässt oben Platz für die Aufgabenleiste, damit nichts verdeckt wird
 
 ## 0.5.0 – 2026-12-04
