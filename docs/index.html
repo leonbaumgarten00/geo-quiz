@@ -116,39 +116,42 @@ label.chk input:checked::after{transform:translateX(18px)}
 :root[data-theme=dark] .maplibregl-ctrl-attrib{background:#15223acc;color:var(--muted)}
 :root[data-theme=dark] .maplibregl-ctrl-attrib a{color:var(--ink)}
 
-/* Hauptmenü */
-.home{position:fixed;inset:0;z-index:10;background:var(--bg);display:grid;grid-template-columns:minmax(0,1fr) min(440px,100%)}
+/* Hauptmenü: Globus im All über den ganzen Bildschirm, Länder-Kachel schwebt rechts */
+.home{position:fixed;inset:0;z-index:10;background:#03050b;overflow:hidden;--cardw:380px}
 /* Weltall hinter dem Globus: in beiden Darstellungen dunkel */
-#globe{position:relative;min-height:0;isolation:isolate;background:radial-gradient(ellipse at 50% 55%,#0d1830 0%,#070b17 55%,#03050b 100%)}
+#globe{position:absolute;inset:0;isolation:isolate;background:radial-gradient(ellipse at 40% 55%,#0d1830 0%,#070b17 55%,#03050b 100%)}
 #globe::before{content:"";position:absolute;inset:0;z-index:-1;background:url(stars.svg) center/cover no-repeat;pointer-events:none}
-.htitle{position:absolute;left:0;right:0;top:clamp(20px,4vh,40px);z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;text-align:center;padding:0 72px;
+#globe .maplibregl-canvas{cursor:grab}
+.htitle{position:absolute;left:0;right:calc(var(--cardw) + 24px);top:clamp(20px,4vh,40px);z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;text-align:center;padding:0 24px;
   --m-o:#15223a;--m-s:#eef3fa;--m-g:#eef3fa66;--acc:var(--space-acc)}
+.htitle>*{pointer-events:auto}
 .htitle .logo{position:static;font-size:clamp(44px,6vw,76px);gap:clamp(10px,1.4vw,18px);color:#eef3fa;text-shadow:0 2px 24px #000a}
 .htitle .logo b{color:var(--space-acc)}
 .htitle .mark{width:clamp(44px,5.6vw,72px);height:clamp(44px,5.6vw,72px);filter:drop-shadow(0 0 18px #6cc4ff40)}
-.htitle p{margin:0;font:500 13px/1.3 Inter,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#a9b8d3}
-#globe .maplibregl-canvas{cursor:grab}
-.home .gear{position:absolute;top:20px;right:20px;z-index:2}
+.htitle .sub{margin:0;font:500 13px/1.3 Inter,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#a9b8d3}
+.htitle .intro{margin:4px 0 0;max-width:520px;font-size:15px;line-height:1.5;color:#c3cee3;text-shadow:0 1px 12px #000c}
+.htitle .chips{justify-content:center;margin-top:6px}
+.htitle .chip{--acc:var(--space-acc);color:#eef3fa;background:#6cc4ff1a}
+.hbtns{position:absolute;top:20px;right:24px;z-index:3;display:flex;gap:10px}
+.btns{display:flex;gap:10px}
 .home .toast{top:auto;bottom:28px}
-.hcard{background:var(--panel);border-left:1px solid var(--line);padding:clamp(24px,4vw,40px);display:flex;flex-direction:column;gap:18px;overflow:auto}
-.hcard .hhead{font-size:40px;font-weight:700;line-height:1.05;margin:0;padding-right:56px}
-.hcard>p{margin:0;color:var(--muted)}
-#pick{background:var(--bg);border-radius:20px;padding:22px}
-#pick h2{font-size:28px;font-weight:700;margin:0 0 14px;color:var(--acc-ink)}
-:root:not([data-theme=dark]) #pick h2{color:var(--acc)}
+.hcard{position:absolute;z-index:2;right:24px;top:88px;width:var(--cardw);max-height:calc(100% - 112px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:0 18px 50px #0009;padding:24px}
+.hcard .empty{margin:0;color:var(--muted)}
+.hcard:has(#pick:not([hidden])) .empty{display:none}
+#pick h2{font-size:30px;font-weight:700;margin:0 0 14px;color:var(--acc)}
+:root[data-theme=dark] #pick h2{color:var(--acc-ink)}
+#pick label.chk{border-bottom:0;font-size:14px;color:var(--muted);min-height:44px}
 .chips{display:flex;flex-wrap:wrap;gap:10px}
 .chip{min-height:40px;padding:0 16px 0 12px;border-radius:20px;border:1px solid var(--acc);background:var(--acc-soft);color:var(--ink);cursor:pointer;font-weight:600;display:flex;align-items:center;gap:8px}
 .chip::before{content:"";width:8px;height:8px;border-radius:4px;background:var(--acc);box-shadow:0 0 8px var(--acc)}
 .hint{font-size:13px;color:var(--muted);margin:0}
-.hcard .hint:first-of-type{margin-top:auto}
 
 @media(max-width:760px){
-  .home{grid-template-columns:1fr;grid-template-rows:max(340px,58vh) auto}
-  .hcard{border-left:0;border-top:1px solid var(--line);overflow:visible}
   .home{overflow:auto}
-  .hcard .hhead{font-size:30px}
-  .htitle{top:14px;padding:0 60px}.htitle p{font-size:11px;letter-spacing:.12em}
-  .home .gear{top:12px;right:12px}
+  #globe{position:relative;height:max(420px,66vh)}
+  .htitle{right:0;top:64px;padding:0 16px}.htitle .sub{font-size:11px;letter-spacing:.12em}.htitle .intro{font-size:14px}
+  .hbtns{top:12px;right:12px}
+  .hcard{position:relative;right:auto;top:auto;width:auto;max-height:none;margin:-40px 12px 16px}
   .top{left:8px;right:8px;top:8px;gap:8px}
   .ic{width:44px;height:44px}
   .ask{flex-wrap:wrap;gap:6px 14px;padding:8px 12px}
@@ -180,7 +183,7 @@ label.chk input:checked::after{transform:translateX(18px)}
         <div><span id="sTime">0:00</span><small>Zeit</small></div>
       </div>
     </div>
-    <button class="ic" id="bGear" type="button" aria-label="Einstellungen" title="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+    <div class="btns"><button class="ic" id="bTheme" type="button" data-theme-toggle aria-label="Farbthema wechseln" title="Farbthema wechseln (hell/dunkel)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.29-.29-.44-.65-.44-1.12a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.55-2.5 5.55-5.55C21.97 6.01 17.46 2 12 2z"/><circle cx="13.5" cy="6.5" r="1" fill="currentColor"/><circle cx="17.5" cy="10.5" r="1" fill="currentColor"/><circle cx="8.5" cy="7.5" r="1" fill="currentColor"/><circle cx="6.5" cy="12.5" r="1" fill="currentColor"/></svg></button><button class="ic" id="bGear" type="button" aria-label="Einstellungen" title="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
   </div>
   <div class="toast" id="toast"></div>
   <section class="panel" id="result" hidden>
@@ -198,33 +201,28 @@ label.chk input:checked::after{transform:translateX(18px)}
 
 <section class="home" id="home">
   <div id="globe">
-    <header class="htitle"><h1 class="logo"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27" class="m-o"/><ellipse cx="32" cy="32" rx="12" ry="27" class="m-g"/><path d="M5 32H59" class="m-g"/><path d="M34.5 9 L44 9 L51.5 14.5 L53 23 L47 28.5 L40 27 L35.5 20 Z" class="m-r"/><circle cx="44" cy="18.5" r="2.6" class="m-p"/></svg><span>geo<b>quiz</b></span></h1><p>Geografie lernen für GeoGuessr</p></header>
+    <header class="htitle"><h1 class="logo"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27" class="m-o"/><ellipse cx="32" cy="32" rx="12" ry="27" class="m-g"/><path d="M5 32H59" class="m-g"/><path d="M34.5 9 L44 9 L51.5 14.5 L53 23 L47 28.5 L40 27 L35.5 20 Z" class="m-r"/><circle cx="44" cy="18.5" r="2.6" class="m-p"/></svg><span>geo<b>quiz</b></span></h1><p class="sub">Geografie lernen für GeoGuessr</p><p class="intro">Lerne Landkreise und Regionen, um sie bei GeoGuessr schneller zu erkennen. Dreh den Globus und wähle ein leuchtendes Land.</p><div class="chips" id="chips"></div></header>
     <div class="gtip" id="gtip"></div><div class="toast" id="gtoast"></div>
   </div>
-  <aside class="hcard">
-    <h2 class="hhead">Wohin geht’s heute?</h2>
-    <p>Lerne Landkreise und Regionen für GeoGuessr. Dreh den Globus und wähle ein leuchtendes Land.</p>
-    <div class="chips" id="chips"></div>
+  <aside class="hcard" aria-label="Land und Spiel wählen">
+    <p class="empty">Wähle ein leuchtendes Land auf dem Globus.</p>
     <form id="pick" hidden>
       <h2 id="pickName"></h2>
       <label class="field">Ebene<select id="selDs"></select></label>
       <label class="field"><span id="grpLabel">Gebiet</span><select id="selGroup"></select></label>
+      <label class="chk"><input type="checkbox" id="optMerge"> Kreisfreie Städte mit gleichnamigem Landkreis zusammenfassen (z. B. München)</label>
       <div class="best" id="best"></div>
       <div class="row"><button class="btn pri" type="submit">Spiel starten</button><button class="btn" type="button" id="bExplore">Karte erkunden</button></div>
     </form>
-    <p class="hint">Nicht hervorgehobene Länder kommen später dazu.</p>
-    <p class="hint ver"></p>
   </aside>
-  <button class="ic gear" id="bGear2" type="button" aria-label="Einstellungen" title="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+  <div class="hbtns"><button class="ic" id="bTheme2" type="button" data-theme-toggle aria-label="Farbthema wechseln" title="Farbthema wechseln (hell/dunkel)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.29-.29-.44-.65-.44-1.12a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.55-2.5 5.55-5.55C21.97 6.01 17.46 2 12 2z"/><circle cx="13.5" cy="6.5" r="1" fill="currentColor"/><circle cx="17.5" cy="10.5" r="1" fill="currentColor"/><circle cx="8.5" cy="7.5" r="1" fill="currentColor"/><circle cx="6.5" cy="12.5" r="1" fill="currentColor"/></svg></button><button class="ic" id="bGear2" type="button" aria-label="Einstellungen" title="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
 </section>
 
 <section class="modal" id="settings" hidden>
   <form class="card" id="setForm">
     <h2>Einstellungen</h2>
-    <label class="field">Darstellung<select id="optTheme"><option value="system">Wie im System</option><option value="light">Hell</option><option value="dark">Dunkel</option></select></label>
     <label class="field">Kartenstil<select id="optStyle"><option value="road">Straßenkarte (mit Orten und Straßen)</option><option value="atlas">Leere Karte (nur Grenzen)</option></select></label>
     <label class="chk"><input type="checkbox" id="optLabels" checked> Ortsnamen anzeigen (Straßenkarte)</label>
-    <label class="chk"><input type="checkbox" id="optMerge"> Kreisfreie Städte mit gleichnamigem Landkreis zusammenfassen (z. B. München)</label>
     <label class="chk"><input type="checkbox" id="optDots" checked> Kleine Gebiete zusätzlich als Punkt anklickbar</label>
     <label class="chk"><input type="checkbox" id="optStates" checked> Grenzen der Bundesländer hervorheben</label>
     <label class="chk"><input type="checkbox" id="optGrp"> Bundesland beim Namen anzeigen</label>
