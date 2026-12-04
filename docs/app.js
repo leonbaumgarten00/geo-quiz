@@ -348,11 +348,17 @@ function stats() {
 }
 function tick() { if (g.mode === 'play') g.elapsed = performance.now() - g.t0; $('sTime').textContent = fmt(g.elapsed); }
 function showBest() { if (!ds) return; const b = store.get(bestKey()); $('best').textContent = b ? `Dein Bestwert hier: ${b.score} % in ${fmt(b.time)}` : ''; }
+// Abstand zum Kartenrand: oben Platz für die schwebende Aufgabenleiste lassen
+function mapPadding() {
+  const ask = document.querySelector('.ask'), wrap = $('wrap');
+  const top = ask && wrap ? Math.max(0, ask.getBoundingClientRect().bottom - wrap.getBoundingClientRect().top) : 0;
+  return {top: top + 16, bottom: 20, left: 20, right: 20};
+}
 function fit() {
   if (!map || !g.scope.length) return;
   let w = 180, s = 90, e = -180, n = -90;
   for (const id of g.scope) { const b = byId.get(id).bbox; w = Math.min(w, b[0]); s = Math.min(s, b[1]); e = Math.max(e, b[2]); n = Math.max(n, b[3]); }
-  map.fitBounds([w, s, e, n], {padding: 20, duration: 0});
+  map.fitBounds([w, s, e, n], {padding: mapPadding(), duration: 0});
 }
 
 // ---------- Klicks & Hover ----------
