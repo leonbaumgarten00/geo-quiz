@@ -17,7 +17,7 @@ const FEED = {
 const PAL = {
   light: {sea: '#d9e3f2', todo: '#fbfcff', hover: '#dde2ff', off: '#e7ecf4', mask: '#eef2f8', maskLine: '#d3dae6',
           kLine: '#b3bdd0', lLine: '#5b6b86', bLine: '#1e293b', dot: '#1e293b', bGlow: '#4f5bff',
-          ocean: '#b8cbeb', land: '#ffffff', landHover: '#e6e9ff', landOff: '#d3d9e6', landOffHover: '#c5cddd', edge: '#9eaccb', active: '#4f5bff', activeHover: '#7480ff', glow: '#7c83ff'},
+          ocean: '#245e74', land: '#ece6d9', landHover: '#ddd5c4', landOff: '#8e9995', landOffHover: '#a4aeaa', edge: '#a99f8b', active: '#0e7c86', activeHover: '#12959f', glow: '#6fc3ca'},
   dark:  {sea: '#060a14', todo: '#1a2442', hover: '#2d3c72', off: '#0e1427', mask: '#0b1120', maskLine: '#18213c',
           kLine: '#060a14', lLine: '#8d98b8', bLine: '#d3ddff', dot: '#060a14', bGlow: '#7c9dff',
           ocean: '#0a1224', land: '#2a3a66', landHover: '#3a4f88', landOff: '#151c30', landOffHover: '#1e2742', edge: '#05070d', active: '#8aa9ff', activeHover: '#b4c6ff', glow: '#a78bfa'}};
