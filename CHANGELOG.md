@@ -8,6 +8,8 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - Erst nach Leons Bestätigung wird `dev` in `main` übernommen, der Zusatz `-dev` entfernt und die Version als Tag `vX.Y.Z` markiert.
 - `main` ist die Version unter https://leonbaumgarten00.github.io/geo-quiz/.
 
+## 1.1.0 (in Arbeit auf dev)
+
 ## 1.0.0 – 2026-12-04
 Erste stabile Version. Enthält alles, was auf dev als 0.7.0 entwickelt wurde.
 - Neuer Spielmodus „Eingeben“ neben „Auswählen“ (Wahl im Menü unter „Spielmodus“): ein Gebiet wird markiert und herangezoomt, über ihm erscheint ein Eingabefeld für den Namen, bei Spezialebenen mit Nummern (DDD) für die Vorwahl. Groß-/Kleinschreibung, Akzente, Satzzeichen und kleine Tippfehler sind egal, ä = ae; Zusätze wie „(Stadt)“ oder „Kota“ dürfen fehlen. Nach drei Fehlversuchen wird die Lösung gezeigt. Bestwerte getrennt je Modus
