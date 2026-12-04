@@ -1,3 +1,4 @@
 [
-  {"id": "de-kreise", "file": "data/de-kreise.json", "title": "Deutschland – Landkreise & kreisfreie Städte", "count": 400}
+  {"id": "de-kreise", "country": "DEU", "countryName": "Deutschland", "level": "Landkreise & kreisfreie Städte",
+   "groupLabel": "Bundesland", "file": "data/de-kreise.json", "count": 400}
 ]

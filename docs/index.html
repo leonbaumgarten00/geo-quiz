@@ -61,43 +61,54 @@ label[hidden]{display:none}
 .best{font-size:14px;color:var(--muted);margin-top:10px}
 @media(max-width:600px){.top h1{font-size:17px}.stats{gap:12px;font-size:16px}.ask{min-height:60px;gap:8px}.ask .grp,.ask .lbl{display:none}.miss{columns:1}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
+
+.top .ic{min-height:40px;min-width:40px;border-radius:8px;border:1px solid #ffffff33;background:transparent;color:var(--barink);cursor:pointer;display:grid;place-items:center;padding:0 10px;font-weight:600}
+.top .ic:hover{background:#ffffff14}
+.ic svg{width:20px;height:20px}
+.home{position:fixed;inset:0;z-index:10;background:radial-gradient(ellipse at 40% 45%,#173a4a 0%,#07131a 60%,#03080b 100%);color:#eef3f1;display:grid;grid-template-columns:minmax(0,1fr) min(420px,100%);}
+.home[hidden]{display:none}
+#globe{position:relative;min-height:0}
+#globe .maplibregl-canvas{cursor:grab}
+.hcard{padding:clamp(20px,4vw,40px);display:flex;flex-direction:column;gap:14px;background:#07131acc;border-left:1px solid #ffffff1a;overflow:auto}
+.hcard h1{font:700 44px/1 "Barlow Semi Condensed",sans-serif;margin:0}
+.hcard h1 span{color:var(--acc)}
+.hcard p{margin:0;color:#b7c6c8}
+.hcard h2{font:700 30px/1.05 "Barlow Semi Condensed",sans-serif;margin:6px 0 0;color:var(--acc)}
+.hcard select{background:#0f2129;color:#eef3f1;border-color:#2c4650}
+.hcard .field{color:#dfe8e6}
+.hcard .btn{background:#0f2129;color:#eef3f1;border-color:#2c4650}
+.hcard .btn.pri{background:var(--acc);color:#14200f;border-color:var(--acc)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--acc);background:#f5d24b1f;color:#fff3c4;cursor:pointer;font-weight:600}
+.gear{position:absolute;top:14px;right:14px;z-index:2;width:44px;height:44px;border-radius:50%;border:1px solid #ffffff33;background:#07131acc;color:#eef3f1;cursor:pointer;display:grid;place-items:center}
+.gear svg{width:22px;height:22px}
+.hint{font-size:14px;color:#8fa3a6}
+.gtip{position:absolute;pointer-events:none;background:#07131a;color:#fff;border:1px solid #ffffff33;padding:4px 9px;border-radius:6px;font-size:14px;display:none;z-index:3}
+.modal{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:16px;background:#0008}
+.modal[hidden]{display:none}
+.home .toast{top:auto;bottom:24px}
+@media(max-width:760px){.home{grid-template-columns:1fr;grid-template-rows:minmax(260px,52vh) auto}.hcard{border-left:0;border-top:1px solid #ffffff1a}.hcard h1{font-size:34px}}
 </style>
 </head>
 <body>
 <header class="top">
-  <h1>Geo-Quiz <span>·</span> <span id="dsTitle" style="color:inherit">Deutschland</span></h1>
+  <h1>Geo-Quiz <span>·</span> <span id="dsTitle" style="color:inherit"></span></h1>
   <div class="stats">
     <div><span id="sProg">0 / 0</span><small>Gebiete</small></div>
     <div><span id="sScore">–</span><small>Trefferquote</small></div>
     <div><span id="sTime">0:00</span><small>Zeit</small></div>
   </div>
+  <button class="ic" id="bHome" type="button" aria-label="Zum Hauptmenü">Menü</button>
+  <button class="ic" id="bGear" type="button" aria-label="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </header>
 <div class="ask">
   <span class="lbl">Klicke auf</span>
-  <span class="name" id="askName" aria-live="polite">Karte wird geladen …</span>
+  <span class="name" id="askName" aria-live="polite">–</span>
   <span class="grp" id="askGrp"></span>
-  <span class="sp"></span>
-  <button class="btn" id="bMenu" type="button">Neues Spiel</button>
 </div>
 <main class="mapwrap" id="wrap">
   <div id="map"></div>
   <div class="toast" id="toast"></div>
-  <section class="panel" id="setup" hidden>
-    <form class="card" id="setupForm">
-      <h2>Neues Spiel</h2>
-      <p>Ein Name erscheint oben, du klickst das passende Gebiet. Nach drei Fehlversuchen blinkt die Lösung rot.</p>
-      <label class="field">Karte<select id="selDs"></select></label>
-      <label class="field">Gebiet<select id="selGroup"></select></label>
-      <label class="field">Kartenstil<select id="optStyle"><option value="road">Straßenkarte (wie GeoGuessr)</option><option value="atlas">Leere Karte (wie Seterra)</option></select></label>
-      <label class="chk"><input type="checkbox" id="optLabels" checked> Ortsnamen anzeigen</label>
-      <label class="chk"><input type="checkbox" id="optMerge"> Kreisfreie Städte mit gleichnamigem Landkreis zusammenfassen (z. B. München)</label>
-      <label class="chk"><input type="checkbox" id="optDots" checked> Kleine Gebiete zusätzlich als Punkt anklickbar</label>
-      <label class="chk"><input type="checkbox" id="optStates" checked> Grenzen der Bundesländer hervorheben</label>
-      <label class="chk"><input type="checkbox" id="optGrp"> Bundesland beim Namen anzeigen</label>
-      <div class="best" id="best"></div>
-      <div class="row"><button class="btn pri" type="submit">Start</button><button class="btn" type="button" id="bExplore">Karte erkunden</button></div>
-    </form>
-  </section>
   <section class="panel" id="result" hidden>
     <div class="card">
       <h2 id="resTitle">Geschafft!</h2>
@@ -105,12 +116,44 @@ label[hidden]{display:none}
       <div class="legend" id="resLegend"></div>
       <ul class="miss" id="resMiss"></ul>
       <div class="best" id="resBest"></div>
-      <div class="row"><button class="btn pri" type="button" id="bAgain">Nochmal</button><button class="btn" type="button" id="bMiss">Fehler üben</button><button class="btn" type="button" id="bLook">Karte ansehen</button></div>
+      <div class="row"><button class="btn pri" type="button" id="bAgain">Nochmal</button><button class="btn" type="button" id="bMiss">Fehler üben</button><button class="btn" type="button" id="bLook">Karte ansehen</button><button class="btn" type="button" id="bResHome">Hauptmenü</button></div>
     </div>
   </section>
 </main>
 <div class="tip" id="tip"></div>
+
+<section class="home" id="home">
+  <div id="globe"><div class="gtip" id="gtip"></div><div class="toast" id="gtoast"></div></div>
+  <aside class="hcard">
+    <h1>Geo-Quiz <span>·</span></h1>
+    <p>Verwaltungseinheiten lernen wie bei Seterra, mit Karten wie bei GeoGuessr. Dreh den Globus und wähle ein leuchtendes Land.</p>
+    <div class="chips" id="chips"></div>
+    <form id="pick" hidden>
+      <h2 id="pickName"></h2>
+      <label class="field">Ebene<select id="selDs"></select></label>
+      <label class="field"><span id="grpLabel">Gebiet</span><select id="selGroup"></select></label>
+      <div class="best" id="best"></div>
+      <div class="row"><button class="btn pri" type="submit">Spiel starten</button><button class="btn" type="button" id="bExplore">Karte erkunden</button></div>
+    </form>
+    <p class="hint">Grau = noch nicht verfügbar. Einstellungen über das Zahnrad.</p>
+  </aside>
+  <button class="gear" id="bGear2" type="button" aria-label="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</section>
+
+<section class="modal" id="settings" hidden>
+  <form class="card" id="setForm">
+    <h2>Einstellungen</h2>
+    <label class="field">Kartenstil<select id="optStyle"><option value="road">Straßenkarte (wie GeoGuessr)</option><option value="atlas">Leere Karte (wie Seterra)</option></select></label>
+    <label class="chk"><input type="checkbox" id="optLabels" checked> Ortsnamen anzeigen (Straßenkarte)</label>
+    <label class="chk"><input type="checkbox" id="optMerge"> Kreisfreie Städte mit gleichnamigem Landkreis zusammenfassen (z. B. München)</label>
+    <label class="chk"><input type="checkbox" id="optDots" checked> Kleine Gebiete zusätzlich als Punkt anklickbar</label>
+    <label class="chk"><input type="checkbox" id="optStates" checked> Grenzen der Bundesländer hervorheben</label>
+    <label class="chk"><input type="checkbox" id="optGrp"> Bundesland beim Namen anzeigen</label>
+    <p class="best" id="setNote"></p>
+    <div class="row"><button class="btn pri" type="submit">Fertig</button></div>
+  </form>
+</section>
 <script src="vendor/maplibre-gl.js"></script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

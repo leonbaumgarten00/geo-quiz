@@ -1,12 +1,17 @@
 """mapshaper-Ausgabe (WGS84) -> Quiz-Datensatz für die App.
 
-Format: {id,title,attribution,bounds,merge:[{city,county,name}],
+Format: {id,title,attribution,bounds,outline,mask,merge:[{city,county,name}],
          regions:[{id,name,type,group,area,c:[lon,lat],bbox:[w,s,e,n]}],
          kreise: FeatureCollection (properties.id), laender: FeatureCollection}
 """
 import json, sys, re, collections, os
-kreise, laender, out = sys.argv[1:4]
+kreise, laender, outline, mask, out = sys.argv[1:6]
 K = json.load(open(kreise)); L = json.load(open(laender))
+def geom(fn):
+    g = json.load(open(fn))
+    if g["type"] == "FeatureCollection": return g["features"][0]["geometry"]
+    if g["type"] == "GeometryCollection": return g["geometries"][0]
+    return g
 LAENDER = {"01":"Schleswig-Holstein","02":"Hamburg","03":"Niedersachsen","04":"Bremen","05":"Nordrhein-Westfalen",
  "06":"Hessen","07":"Rheinland-Pfalz","08":"Baden-Württemberg","09":"Bayern","10":"Saarland","11":"Berlin",
  "12":"Brandenburg","13":"Mecklenburg-Vorpommern","14":"Sachsen","15":"Sachsen-Anhalt","16":"Thüringen"}
@@ -55,7 +60,10 @@ for m in merge:
 xs = [b for r in regions for b in (r["bbox"][0], r["bbox"][2])]; ys = [b for r in regions for b in (r["bbox"][1], r["bbox"][3])]
 data = {"id": "de-kreise", "title": "Deutschland: Landkreise und kreisfreie Städte",
         "attribution": "Kreisgrenzen: © GeoBasis-DE / BKG (2020), dl-de/by-2-0, vereinfacht",
-        "bounds": [min(xs), min(ys), max(xs), max(ys)], "merge": merge, "regions": regions,
+        "bounds": [min(xs), min(ys), max(xs), max(ys)],
+        "outline": geom(outline),   # vereinfachter Umriss: Ortsnamen nur innerhalb anzeigen
+        "mask": geom(mask),         # Nachbarländer, die grau überdeckt werden
+        "merge": merge, "regions": regions,
         "kreise": {"type": "FeatureCollection", "features": feats},
         "laender": {"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {}, "geometry": f["geometry"]} for f in L["features"]]}}
 os.makedirs(os.path.dirname(out) or ".", exist_ok=True)

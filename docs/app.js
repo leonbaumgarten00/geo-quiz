@@ -1,5 +1,6 @@
-// Geo-Quiz – Seterra-artiges Klickquiz auf einer MapLibre-Karte.
-// Datengetrieben: data/datasets.json listet die Karten; jede Datei enthält regions[], kreise (GeoJSON), laender (GeoJSON), merge[].
+// Geo-Quiz – Seterra-artiges Klickquiz auf einer MapLibre-Karte, Hauptmenü mit Globus.
+// Datengetrieben: data/datasets.json listet die Karten (je Land eine oder mehrere Ebenen);
+// jede Datei enthält regions[], kreise (GeoJSON), laender (GeoJSON), outline, mask, merge[].
 {
 const $ = id => document.getElementById(id);
 const LABEL = {ok1: 'Beim 1. Versuch', ok2: 'Beim 2. Versuch', ok3: 'Beim 3. Versuch', fail: 'Nicht gefunden'};
@@ -7,31 +8,112 @@ const COLORS = {ok1: '#4caf6a', ok2: '#f5d24b', ok3: '#f09a36', fail: '#d8403a',
 // Straßenkarte: OpenFreeMap (OpenStreetMap-Daten, ohne API-Schlüssel)
 const ROAD_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const ATLAS_STYLE = {version: 8, sources: {}, layers: [{id: 'sea', type: 'background', paint: {'background-color': '#2f6f7e'}}]};
+// Ebenen der Straßenkarte, die für das Quiz nichts bringen, aber Leistung kosten (Gebäude, POIs, Relief …)
+const DROP = /^(building|poi_|road_one_way|aeroway|airport|landuse_(pitch|track|cemetery|hospital|school)|park_outline|natural_earth|.*hatching|road_area_pattern|highway-name-(path|minor)|highway-shield-us|road_shield_us|boundary_|label_country|water_name|tunnel_(path|service|minor))/;
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
+const OPTS = [['labels', 'optLabels'], ['merge', 'optMerge'], ['dots', 'optDots'], ['states', 'optStates'], ['grp', 'optGrp']];
 
-let catalog = [], ds = null, map = null, ready = false, styleReady = false;
+let catalog = [], ds = null, dsMeta = null, map = null, ready = false, styleReady = false, country = null;
 let regions = [], byId = new Map(), members = new Map(), canon = new Map(), rawById = new Map();
 const g = {mode: 'idle', scope: [], scopeSet: new Set(), queue: [], cur: null, tries: 0, clicks: 0,
            res: {}, t0: 0, elapsed: 0, timer: 0, key: '', hint: null, lastMiss: []};
 const state = new Map();   // Roh-ID -> Status (todo/off/ok1…/fail)
 
-// ---------- Laden ----------
+// ---------- Start ----------
 async function init() {
   const st = store.get('gq.style'); if (st) $('optStyle').value = st;
-  for (const [k, id] of [['labels', 'optLabels'], ['merge', 'optMerge'], ['dots', 'optDots'], ['states', 'optStates'], ['grp', 'optGrp']]) {
-    const v = store.get('gq.' + k); if (v !== null) $(id).checked = v;
-  }
+  for (const [k, id] of OPTS) { const v = store.get('gq.' + k); if (v !== null) $(id).checked = v; }
   catalog = await (await fetch('data/datasets.json')).json();
-  $('selDs').innerHTML = catalog.map(c => `<option value="${esc(c.id)}">${esc(c.title)}</option>`).join('');
-  const last = store.get('gq.ds');
-  if (last && catalog.some(c => c.id === last)) $('selDs').value = last;
+  const countries = [...new Map(catalog.map(c => [c.country, c.countryName])).entries()];
+  $('chips').innerHTML = countries.map(([id, n]) => `<button class="chip" type="button" data-c="${esc(id)}">${esc(n)}</button>`).join('');
+  $('chips').onclick = e => { const b = e.target.closest('[data-c]'); if (b) selectCountry(b.dataset.c, true); };
+  initGlobe(countries.map(c => c[0]));
+  const last = store.get('gq.ds'), lm = catalog.find(c => c.id === last) || catalog[0];
+  await selectCountry(lm.country, false, lm.id);
+  const b = ds.bounds; globe.jumpTo({center: [(b[0] + b[2]) / 2 - 25, (b[1] + b[3]) / 2 - 15], zoom: 1.6});
+}
+
+// ---------- Hauptmenü: Globus ----------
+let globe = null, spin = true, spinT = 0;
+function initGlobe(active) {
+  globe = new maplibregl.Map({container: 'globe', center: [10, 30], zoom: 1.4, minZoom: 0.8, maxZoom: 5,
+    attributionControl: {compact: true, customAttribution: 'Natural Earth'}, dragRotate: false, touchPitch: false,
+    style: {version: 8, projection: {type: 'globe'},
+      sources: {w: {type: 'geojson', data: 'data/world.json', promoteId: 'id'}},
+      layers: [
+        {id: 'ocean', type: 'background', paint: {'background-color': '#0f3d52'}},
+        {id: 'land', type: 'fill', source: 'w', paint: {'fill-color': ['case',
+          ['in', ['get', 'id'], ['literal', active]], ['case', ['boolean', ['feature-state', 'hover'], false], '#ffe380', '#f5d24b'],
+          ['boolean', ['feature-state', 'hover'], false], '#55626a', '#39444b']}},
+        {id: 'edge', type: 'line', source: 'w', paint: {'line-color': '#1b252b', 'line-width': 0.6}},
+        {id: 'glow', type: 'line', source: 'w', filter: ['in', ['get', 'id'], ['literal', active]],
+          paint: {'line-color': '#ffe27a', 'line-width': 9, 'line-blur': 7, 'line-opacity': 0.8}}]}});
+  globe.touchZoomRotate.disableRotation();
+  // Leuchten pulsieren lassen und langsam drehen, bis jemand den Globus anfasst
+  let t = 0;
+  const loop = () => {
+    if (!$('home').hidden && globe.isStyleLoaded()) {
+      t += 0.04; globe.setPaintProperty('glow', 'line-opacity', 0.55 + 0.35 * Math.sin(t));
+      if (spin && !globe.isMoving()) { const c = globe.getCenter(); globe.setCenter([c.lng + 0.08, c.lat]); }
+    }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+  const pause = () => { spin = false; clearTimeout(spinT); };
+  for (const ev of ['mousedown', 'touchstart', 'wheel']) globe.getCanvas().addEventListener(ev, pause, {passive: true});
+  let hov = null;
+  globe.on('mousemove', 'land', e => {
+    const f = e.features[0]; if (hov !== f.id) { if (hov) globe.setFeatureState({source: 'w', id: hov}, {hover: false}); hov = f.id; globe.setFeatureState({source: 'w', id: hov}, {hover: true}); }
+    const tip = $('gtip'), ok = active.includes(f.id);
+    tip.textContent = f.properties.name + (ok ? '' : ' (noch nicht verfügbar)'); tip.style.display = 'block';
+    tip.style.left = e.point.x + 14 + 'px'; tip.style.top = e.point.y + 10 + 'px';
+    globe.getCanvas().style.cursor = ok ? 'pointer' : '';
+  });
+  globe.on('mouseleave', 'land', () => { if (hov) globe.setFeatureState({source: 'w', id: hov}, {hover: false}); hov = null; $('gtip').style.display = 'none'; globe.getCanvas().style.cursor = ''; });
+  globe.on('click', 'land', e => {
+    const f = e.features[0];
+    if (active.includes(f.id)) selectCountry(f.id, true);
+    else toast(f.properties.name + ' ist noch nicht verfügbar.', true, 'gtoast');
+  });
+}
+async function selectCountry(id, fly, dsId) {
+  country = id;
+  const list = catalog.filter(c => c.country === id);
+  $('pickName').textContent = list[0].countryName;
+  $('selDs').innerHTML = list.map(c => `<option value="${esc(c.id)}">${esc(c.level)} (${c.count})</option>`).join('');
+  if (dsId) $('selDs').value = dsId;
+  $('pick').hidden = false;
   await loadDs($('selDs').value);
+  if (fly) { spin = false; const b = ds.bounds; globe.flyTo({center: [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], zoom: 3.2, duration: 1600}); }
+}
+function showHome() {
+  if (g.mode === 'play') { g.mode = 'paused'; clearInterval(g.timer); }
+  stopHint(); $('result').hidden = true; $('home').hidden = false; showBest();
+  globe.resize();
+}
+
+// ---------- Datensatz ----------
+async function loadDs(id) {
+  if (ds && ds.id === id) { rebuild(); return; }
+  dsMeta = catalog.find(c => c.id === id);
+  ds = await (await fetch(dsMeta.file)).json();
+  rawById = new Map(ds.regions.map(r => [r.id, r]));
+  $('dsTitle').textContent = dsMeta.countryName;
+  $('grpLabel').textContent = dsMeta.groupLabel || 'Gebiet';
+  $('optMerge').closest('label').hidden = !(ds.merge && ds.merge.length);
+  state.clear(); ready = false; styleReady = false;
+  rebuild(store.get('gq.group.' + ds.id));
+  if (map) { map.setMaxBounds(null); map.setStyle(styleUrl()); }
+}
+const styleUrl = () => $('optStyle').value === 'road' ? ROAD_STYLE : ATLAS_STYLE;
+function ensureMap() {
+  if (map) return;
   map = new maplibregl.Map({container: 'map', style: styleUrl(), bounds: ds.bounds,
     fitBoundsOptions: {padding: 20}, dragRotate: false, pitchWithRotate: false, touchPitch: false,
-    attributionControl: {compact: true, customAttribution: ds.attribution}, maxZoom: 13});
+    renderWorldCopies: false, maxZoom: 13, attributionControl: {compact: true}});
   map.touchZoomRotate.disableRotation();
   window.quizMap = map;   // für Tests und Konsole
   map.addControl(new maplibregl.NavigationControl({showCompass: false}), 'bottom-right');
@@ -40,30 +122,27 @@ async function init() {
   map.on('click', onClick);
   map.on('mousemove', onHover);
   map.on('mouseout', () => { $('tip').style.display = 'none'; });
-  map.on('zoom', updateDots);
-  openSetup();
+  map.on('zoomend', updateDots);
 }
-async function loadDs(id) {
-  const meta = catalog.find(c => c.id === id);
-  $('askName').textContent = 'Karte wird geladen …';
-  ds = await (await fetch(meta.file)).json();
-  rawById = new Map(ds.regions.map(r => [r.id, r]));
-  $('dsTitle').textContent = ds.title.split(':')[0];
-  $('optMerge').closest('label').hidden = !(ds.merge && ds.merge.length);
-  rebuild(store.get('gq.group.' + ds.id));
-  if (map && styleReady) addLayers();
-  $('askName').textContent = 'Bereit';
-}
-const styleUrl = () => $('optStyle').value === 'road' ? ROAD_STYLE : ATLAS_STYLE;
 
 // ---------- Kartenebenen ----------
 function onStyle() {
   styleReady = true;
-  // Ortsnamen auf Deutsch, wo vorhanden
-  for (const l of map.getStyle().layers) {
-    if (l.type === 'symbol' && /"name/.test(JSON.stringify(map.getLayoutProperty(l.id, 'text-field')) || ''))
-      map.setLayoutProperty(l.id, 'text-field', ['coalesce', ['get', 'name:de'], ['get', 'name']]);
+  const road = $('optStyle').value === 'road';
+  if (road) {
+    for (const l of map.getStyle().layers) {
+      if (DROP.test(l.id)) { map.removeLayer(l.id); continue; }
+      if (l.type !== 'symbol') continue;
+      // Ortsnamen auf Deutsch und nur innerhalb des gespielten Landes
+      if (/"name/.test(JSON.stringify(map.getLayoutProperty(l.id, 'text-field')) || ''))
+        map.setLayoutProperty(l.id, 'text-field', ['coalesce', ['get', 'name:de'], ['get', 'name']]);
+      const f = map.getFilter(l.id), w = ['within', ds.outline];
+      map.setFilter(l.id, f ? ['all', f, w] : w);
+    }
   }
+  // Kachelbereich auf das Land plus Rand begrenzen: weniger Kacheln laden
+  const b = ds.bounds, px = (b[2] - b[0]) * 1.4 + 4, py = (b[3] - b[1]) * 0.6 + 2;
+  map.setMaxBounds([[b[0] - px, b[1] - py], [b[2] + px, b[3] + py]]);
   addLayers();
 }
 function addLayers() {
@@ -71,6 +150,7 @@ function addLayers() {
   const road = $('optStyle').value === 'road';
   map.addSource('kreise', {type: 'geojson', data: ds.kreise, promoteId: 'id'});
   map.addSource('laender', {type: 'geojson', data: ds.laender});
+  map.addSource('mask', {type: 'geojson', data: ds.mask});
   map.addSource('dots', {type: 'geojson', promoteId: 'id', data: {type: 'FeatureCollection',
     features: ds.regions.filter(r => r.area < 250).map(r => ({type: 'Feature', properties: {id: r.id, area: r.area}, geometry: {type: 'Point', coordinates: r.c}}))}});
   const fs = k => ['feature-state', k];
@@ -80,6 +160,9 @@ function addLayers() {
   const color = ['case', ['boolean', fs('wrong'), false], COLORS.wrong, ['boolean', fs('blink'), false], COLORS.fail,
     ['boolean', fs('hover'), false], ['match', ['coalesce', fs('s'), 'todo'], 'todo', road ? 'rgba(66,133,244,0.25)' : '#d6c48f', fill], fill];
   const before = road ? firstSymbolLayer() : undefined;
+  // Nachbarländer grau überdecken, nur Umrisse bleiben sichtbar
+  map.addLayer({id: 'mask-fill', type: 'fill', source: 'mask', paint: {'fill-color': road ? '#dcdcdc' : '#4f6168', 'fill-antialias': false}}, before);
+  map.addLayer({id: 'mask-line', type: 'line', source: 'mask', paint: {'line-color': road ? '#a3a3a3' : '#7d8e93', 'line-width': 1}}, before);
   map.addLayer({id: 'k-fill', type: 'fill', source: 'kreise', paint: {'fill-color': color, 'fill-opacity': road ? 0.62 : 1}}, before);
   map.addLayer({id: 'k-line', type: 'line', source: 'kreise', paint: {'line-color': road ? '#7b6c8f' : '#8b7b55', 'line-width': road ? 0.9 : 0.7}}, before);
   map.addLayer({id: 'l-line', type: 'line', source: 'laender', paint: {'line-color': road ? '#4a3d5c' : '#3b301b', 'line-width': 1.8}}, before);
@@ -90,24 +173,24 @@ function addLayers() {
       ['match', ['coalesce', fs('s'), 'todo'], 'ok1', COLORS.ok1, 'ok2', COLORS.ok2, 'ok3', COLORS.ok3, 'fail', COLORS.fail, '#ffffff']]}});
   ready = true;
   for (const [id, s] of state) setFS(id, {s});
-  applyOptions(); updateDots();
+  applyOptions(); updateDots(); fit();
 }
 function firstSymbolLayer() { const l = map.getStyle().layers.find(l => l.type === 'symbol'); return l && l.id; }
 function applyOptions() {
+  $('optLabels').closest('label').hidden = $('optStyle').value !== 'road';
   if (!ready) return;
   const vis = on => on ? 'visible' : 'none';
   map.setLayoutProperty('l-line', 'visibility', vis($('optStates').checked));
   map.setLayoutProperty('d-circle', 'visibility', vis($('optDots').checked));
   const labels = $('optLabels').checked;
   for (const l of map.getStyle().layers) if (l.type === 'symbol') map.setLayoutProperty(l.id, 'visibility', vis(labels));
-  $('optLabels').closest('label').hidden = $('optStyle').value !== 'road';
 }
 // Punkte nur zeigen, solange das Gebiet auf dem Bildschirm kleiner als ~18 px ist; zusammengefasste Städte nie
 function updateDots() {
   if (!ready) return;
-  const z = map.getZoom(), lat = 51;
-  const mpp = 78271.5 * Math.cos(lat * Math.PI / 180) / 2 ** z;          // Meter pro Pixel
-  const maxArea = (18 * mpp) ** 2 / 1e6;                                  // km²
+  const lat = (ds.bounds[1] + ds.bounds[3]) / 2;
+  const mpp = 78271.5 * Math.cos(lat * Math.PI / 180) / 2 ** map.getZoom();   // Meter pro Pixel
+  const maxArea = (18 * mpp) ** 2 / 1e6;                                          // km²
   const hidden = [...canon].filter(([raw, c]) => raw !== c).map(([raw]) => raw);
   map.setFilter('d-circle', ['all', ['<', ['get', 'area'], maxArea], ['!', ['in', ['get', 'id'], ['literal', hidden]]]]);
 }
@@ -137,6 +220,7 @@ function rebuild(keepGroup) {
     groups.map(gr => `<option value="${esc(gr)}">${esc(gr)} (${count(gr)})</option>`).join('');
   if (prev && [...$('selGroup').options].some(o => o.value === prev)) $('selGroup').value = prev;
   const s = $('selGroup').value;
+  g.mode = 'idle'; clearInterval(g.timer);
   g.scope = regions.filter(r => s === '*' || r.group === s).map(r => r.id); g.scopeSet = new Set(g.scope); g.res = {};
   stopHint(); paint(); fit(); showBest(); updateDots();
 }
@@ -144,14 +228,21 @@ const bestKey = () => `gq.best.${ds.id}.${$('selGroup').value}${$('optMerge').ch
 
 // ---------- Spiel ----------
 function start(ids) {
+  $('home').hidden = true; ensureMap();
   const sel = $('selGroup').value;
+  store.set('gq.ds', ds.id); store.set('gq.group.' + ds.id, sel);
   g.key = ids ? '' : bestKey();   // „Fehler üben“ zählt nicht für Bestwerte
   if (!ids) ids = regions.filter(r => sel === '*' || r.group === sel).map(r => r.id);
   g.scope = ids; g.scopeSet = new Set(ids); g.queue = shuffle(ids.slice());
   g.res = {}; g.clicks = 0; g.mode = 'play'; g.elapsed = 0; g.t0 = performance.now();
   clearInterval(g.timer); g.timer = setInterval(tick, 250);
-  $('setup').hidden = true; $('result').hidden = true;
-  stopHint(); paint(); fit(); next(); stats();
+  $('result').hidden = true;
+  stopHint(); paint(); map.resize(); fit(); next(); stats();
+}
+function explore() {
+  $('home').hidden = true; ensureMap();
+  g.mode = 'idle'; clearInterval(g.timer); stopHint(); g.res = {}; paint(); map.resize(); fit();
+  $('askName').textContent = 'Erkunden: Gebiet antippen oder überfahren'; $('askGrp').textContent = '';
 }
 function next() {
   g.cur = g.queue.shift() || null; g.tries = 0;
@@ -177,8 +268,8 @@ function answer(id) {
 function startHint(id) {
   let on = false;
   g.hint = {id, t: setInterval(() => { on = !on; setFlag(id, 'blink', on); }, 400)};
-  const b = byId.get(id).bbox, c = map.getBounds();
-  if (!c.contains([(b[0] + b[2]) / 2, (b[1] + b[3]) / 2])) map.easeTo({center: [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]});
+  const b = byId.get(id).bbox, c = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
+  if (!map.getBounds().contains(c)) map.easeTo({center: c});
 }
 function stopHint() { if (!g.hint) return; clearInterval(g.hint.t); setFlag(g.hint.id, 'blink', false); g.hint = null; }
 function finish() {
@@ -209,10 +300,10 @@ function finish() {
 }
 
 // ---------- Anzeige ----------
-let toastT = 0;
-function toast(msg, info) {
-  const t = $('toast'); t.textContent = msg; t.classList.add('on'); t.classList.toggle('info', !!info);
-  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1600);
+const toastT = {};
+function toast(msg, info, el = 'toast') {
+  const t = $(el); t.textContent = msg; t.classList.add('on'); t.classList.toggle('info', !!info);
+  clearTimeout(toastT[el]); toastT[el] = setTimeout(() => t.classList.remove('on'), 1800);
 }
 function stats() {
   $('sProg').textContent = `${Object.keys(g.res).length} / ${g.scope.length}`;
@@ -220,7 +311,7 @@ function stats() {
   $('sScore').textContent = g.clicks ? Math.round(100 * good / g.clicks) + ' %' : '–';
 }
 function tick() { if (g.mode === 'play') g.elapsed = performance.now() - g.t0; $('sTime').textContent = fmt(g.elapsed); }
-function showBest() { const b = store.get(bestKey()); $('best').textContent = b ? `Dein Bestwert hier: ${b.score} % in ${fmt(b.time)}` : ''; }
+function showBest() { if (!ds) return; const b = store.get(bestKey()); $('best').textContent = b ? `Dein Bestwert hier: ${b.score} % in ${fmt(b.time)}` : ''; }
 function fit() {
   if (!map || !g.scope.length) return;
   let w = 180, s = 90, e = -180, n = -90;
@@ -232,14 +323,14 @@ function fit() {
 function regionAt(point) {
   if (!ready) return null;
   const box = [[point.x - 3, point.y - 3], [point.x + 3, point.y + 3]];
-  const dots = map.queryRenderedFeatures(box, {layers: ['d-circle']});
+  const dots = map.queryRenderedFeatures(box, {layers: ['d-circle']}).filter(f => g.scopeSet.has(canon.get(f.properties.id)) || g.mode !== 'play');
   const f = dots[0] || map.queryRenderedFeatures(point, {layers: ['k-fill']})[0];
   return f ? canon.get(f.properties.id) : null;
 }
 function onClick(e) {
   const id = regionAt(e.point); if (!id) return;
   if (g.mode === 'play') answer(id);
-  else if ($('setup').hidden && $('result').hidden) toast(byId.get(id).name, true);
+  else if ($('result').hidden) toast(byId.get(id).name, true);
 }
 let hovered = null;
 function onHover(e) {
@@ -252,22 +343,22 @@ function onHover(e) {
 }
 
 // ---------- Bedienung ----------
-function openSetup() { showBest(); $('setup').hidden = false; $('result').hidden = true; }
-$('bMenu').onclick = () => { if (g.mode === 'play') { g.mode = 'paused'; clearInterval(g.timer); } openSetup(); };
-$('setupForm').onsubmit = e => { e.preventDefault(); store.set('gq.group.' + ds.id, $('selGroup').value); start(); };
-$('selDs').onchange = async () => { store.set('gq.ds', $('selDs').value); ready = false; for (const l of ['d-circle', 'l-line', 'k-line', 'k-fill']) if (map.getLayer(l)) map.removeLayer(l); for (const s of ['dots', 'laender', 'kreise']) if (map.getSource(s)) map.removeSource(s); state.clear(); await loadDs($('selDs').value); };
-$('selGroup').onchange = () => { if (g.mode !== 'play') rebuild(); else showBest(); };
-$('optMerge').onchange = () => { store.set('gq.merge', $('optMerge').checked); if (g.mode === 'play') { g.mode = 'paused'; clearInterval(g.timer); } rebuild(); };
-$('optStyle').onchange = () => { store.set('gq.style', $('optStyle').value); ready = false; styleReady = false; map.setStyle(styleUrl()); };
-for (const [k, id] of [['labels', 'optLabels'], ['dots', 'optDots'], ['states', 'optStates'], ['grp', 'optGrp']])
-  $(id).onchange = () => { store.set('gq.' + k, $(id).checked); applyOptions(); };
-$('bExplore').onclick = () => {
-  g.mode = 'idle'; clearInterval(g.timer); stopHint(); $('setup').hidden = true;
-  $('askName').textContent = 'Erkunden: Gebiet antippen oder überfahren'; $('askGrp').textContent = '';
-};
+$('pick').onsubmit = e => { e.preventDefault(); start(); };
+$('bExplore').onclick = explore;
+$('selDs').onchange = () => loadDs($('selDs').value);
+$('selGroup').onchange = () => rebuild();
+$('bHome').onclick = showHome; $('bResHome').onclick = showHome;
+const openSettings = () => { $('setNote').textContent = g.mode === 'play' ? 'Zusammenfassen wirkt ab dem nächsten Spiel.' : ''; $('settings').hidden = false; };
+$('bGear').onclick = openSettings; $('bGear2').onclick = openSettings;
+$('setForm').onsubmit = e => { e.preventDefault(); $('settings').hidden = true; };
+$('settings').onclick = e => { if (e.target === $('settings')) $('settings').hidden = true; };
+$('optStyle').onchange = () => { store.set('gq.style', $('optStyle').value); applyOptions(); if (map) { ready = false; styleReady = false; map.setMaxBounds(null); map.setStyle(styleUrl()); } };
+for (const [k, id] of OPTS) $(id).addEventListener('change', () => { store.set('gq.' + k, $(id).checked); applyOptions(); });
+$('optMerge').addEventListener('change', () => { if (g.mode !== 'play') rebuild(); });
 $('bAgain').onclick = () => start();
 $('bMiss').onclick = () => start(g.lastMiss);
 $('bLook').onclick = () => { $('result').hidden = true; $('askName').textContent = 'Ergebnis: Gebiet antippen oder überfahren zeigt den Namen'; };
+addEventListener('keydown', e => { if (e.key === 'Escape') $('settings').hidden = true; });
 
 // ---------- Hilfen ----------
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }

@@ -13,5 +13,10 @@ npx -y mapshaper@0.6 -i "$SRC" snap snap-interval=0.0005 \
   -simplify 30% weighted keep-shapes \
   -each 'AREA=this.area' \
   -o "$TMP/kreise.json" format=geojson precision=0.0001 \
-  -dissolve SN_L + name=laender -o "$TMP/laender.json" format=geojson precision=0.0001
-python3 scripts/to_quizjson.py "$TMP/kreise.json" "$TMP/laender.json" docs/data/de-kreise.json
+  -dissolve SN_L + name=laender -o "$TMP/laender.json" format=geojson precision=0.0001 \
+  -dissolve + name=de -simplify 4% keep-shapes -o "$TMP/outline.json" format=geojson precision=0.001
+# Nachbarländer als graue Maske (ohne Deutschland), Natural Earth 1:50m
+npx -y mapshaper@0.6 data/raw/ne/ne_50m_admin_0_countries_europe.geojson -filter 'ADM0_A3!="DEU"' \
+  -dissolve -erase "$TMP/outline.json" -simplify 40% keep-shapes \
+  -o "$TMP/mask.json" format=geojson precision=0.001
+python3 scripts/to_quizjson.py "$TMP/kreise.json" "$TMP/laender.json" "$TMP/outline.json" "$TMP/mask.json" docs/data/de-kreise.json
