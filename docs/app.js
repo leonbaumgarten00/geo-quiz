@@ -12,7 +12,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
 
-let catalog = [], ds = null, map = null, ready = false;
+let catalog = [], ds = null, map = null, ready = false, styleReady = false;
 let regions = [], byId = new Map(), members = new Map(), canon = new Map(), rawById = new Map();
 const g = {mode: 'idle', scope: [], scopeSet: new Set(), queue: [], cur: null, tries: 0, clicks: 0,
            res: {}, t0: 0, elapsed: 0, timer: 0, key: '', hint: null, lastMiss: []};
@@ -36,6 +36,7 @@ async function init() {
   window.quizMap = map;   // für Tests und Konsole
   map.addControl(new maplibregl.NavigationControl({showCompass: false}), 'bottom-right');
   map.on('style.load', onStyle);
+  if (map.style && map.style._loaded) onStyle();   // Stil-Objekte laden synchron, vor dem Listener
   map.on('click', onClick);
   map.on('mousemove', onHover);
   map.on('mouseout', () => { $('tip').style.display = 'none'; });
@@ -50,13 +51,14 @@ async function loadDs(id) {
   $('dsTitle').textContent = ds.title.split(':')[0];
   $('optMerge').closest('label').hidden = !(ds.merge && ds.merge.length);
   rebuild(store.get('gq.group.' + ds.id));
-  if (map && map.isStyleLoaded()) addLayers();
+  if (map && styleReady) addLayers();
   $('askName').textContent = 'Bereit';
 }
 const styleUrl = () => $('optStyle').value === 'road' ? ROAD_STYLE : ATLAS_STYLE;
 
 // ---------- Kartenebenen ----------
 function onStyle() {
+  styleReady = true;
   // Ortsnamen auf Deutsch, wo vorhanden
   for (const l of map.getStyle().layers) {
     if (l.type === 'symbol' && /"name/.test(JSON.stringify(map.getLayoutProperty(l.id, 'text-field')) || ''))
@@ -65,7 +67,7 @@ function onStyle() {
   addLayers();
 }
 function addLayers() {
-  if (!ds || !map.isStyleLoaded() || map.getSource('kreise')) { if (map.getSource('kreise')) applyOptions(); return; }
+  if (!ds || !styleReady || map.getSource('kreise')) { if (map.getSource('kreise')) applyOptions(); return; }
   const road = $('optStyle').value === 'road';
   map.addSource('kreise', {type: 'geojson', data: ds.kreise, promoteId: 'id'});
   map.addSource('laender', {type: 'geojson', data: ds.laender});
@@ -256,7 +258,7 @@ $('setupForm').onsubmit = e => { e.preventDefault(); store.set('gq.group.' + ds.
 $('selDs').onchange = async () => { store.set('gq.ds', $('selDs').value); ready = false; for (const l of ['d-circle', 'l-line', 'k-line', 'k-fill']) if (map.getLayer(l)) map.removeLayer(l); for (const s of ['dots', 'laender', 'kreise']) if (map.getSource(s)) map.removeSource(s); state.clear(); await loadDs($('selDs').value); };
 $('selGroup').onchange = () => { if (g.mode !== 'play') rebuild(); else showBest(); };
 $('optMerge').onchange = () => { store.set('gq.merge', $('optMerge').checked); if (g.mode === 'play') { g.mode = 'paused'; clearInterval(g.timer); } rebuild(); };
-$('optStyle').onchange = () => { store.set('gq.style', $('optStyle').value); ready = false; map.setStyle(styleUrl()); };
+$('optStyle').onchange = () => { store.set('gq.style', $('optStyle').value); ready = false; styleReady = false; map.setStyle(styleUrl()); };
 for (const [k, id] of [['labels', 'optLabels'], ['dots', 'optDots'], ['states', 'optStates'], ['grp', 'optGrp']])
   $(id).onchange = () => { store.set('gq.' + k, $(id).checked); applyOptions(); };
 $('bExplore').onclick = () => {
