@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Baut docs/data/de-kreise.json aus BKG VG250 (Kreise, Stand 01.01.2020, vorvereinfacht).
+# Baut docs/data/de-kreise.json und de-laender.json aus BKG VG250 (Kreise, Stand 01.01.2020, vorvereinfacht).
 # Benötigt: node (npx mapshaper), python3.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -21,3 +21,7 @@ npx -y mapshaper@0.6 data/raw/ne/ne_50m_admin_0_countries_europe.geojson -filter
   -erase "$TMP/outline.json" -simplify 15% keep-shapes \
   -o "$TMP/mask.json" format=geojson precision=0.001
 python3 scripts/to_quizjson.py "$TMP/kreise.json" "$TMP/laender.json" "$TMP/outline.json" "$TMP/mask.json" "$TMP/border.json" docs/data/de-kreise.json
+# Bundesland-Ebene aus denselben (vereinfachten) Kreisgrenzen, damit die Grenzen deckungsgleich sind
+npx -y mapshaper@0.6 -i "$TMP/kreise.json" -dissolve SN_L sum-fields=AREA \
+  -o "$TMP/laender_q.json" format=geojson precision=0.0001
+python3 scripts/laender_quizjson.py "$TMP/laender_q.json" docs/data/de-kreise.json docs/data/de-laender.json

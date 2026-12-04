@@ -8,6 +8,30 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - Erst nach Leons Bestätigung wird `dev` in `main` übernommen, der Zusatz `-dev` entfernt und die Version als Tag `vX.Y.Z` markiert.
 - `main` ist die Version unter https://leonbaumgarten00.github.io/geo-quiz/.
 
+## 0.7.0 – 2026-12-04 (auf dev, noch nicht auf main)
+- Neuer Spielmodus „Eingeben“ neben „Auswählen“ (Wahl im Menü unter „Spielmodus“): ein Gebiet wird markiert und herangezoomt, über ihm erscheint ein Eingabefeld für den Namen, bei Spezialebenen mit Nummern (DDD) für die Vorwahl. Groß-/Kleinschreibung, Akzente, Satzzeichen und kleine Tippfehler sind egal, ä = ae; Zusätze wie „(Stadt)“ oder „Kota“ dürfen fehlen. Nach drei Fehlversuchen wird die Lösung gezeigt. Bestwerte getrennt je Modus
+- Pfeile links und rechts in der Frageleiste (und Pfeiltasten im Auswählen-Modus): zur vorherigen/nächsten offenen Region springen; Fehlversuche pro Region bleiben erhalten
+- Knopf oben links ist jetzt ein beschrifteter, farbig umrandeter „Zurück“-Knopf statt des Logos
+- Beschreibung auf der Startseite an die aktuellen Länder und Ebenen angepasst (nicht mehr nur Landkreise)
+- Globus: alle Länder anklickbar; nicht verfügbare Länder zeigen in der Kachel, dass sie noch fehlen und ob sie in GeoGuessr vorkommen
+- Globus: Länder mit offizieller Street-View-Abdeckung (GeoGuessr) heben sich farblich ab, mit Legende; Liste und Quellen in `docs/data/geoguessr-coverage.json`
+- Fehler behoben: Hinweis beim Überfahren nicht verfügbarer Länder auf dem Globus brach ab
+- Deutschland: neue Ebene „Bundesländer“ (16), wählbar unter „Ebene“; Stadtstaaten haben einen Klickpunkt, Gebietsauswahl und Zusammenfassen entfallen hier
+- Datensätze können `dotMax` (km²) setzen: bis zu dieser Fläche bekommt ein Gebiet einen Klickpunkt
+- Quellenangabe der Karte wechselt jetzt mit dem gewählten Datensatz
+- Indonesien: Ebenen „Provinzen“ (38, mit den neuen Papua-Provinzen von 2022, Gruppen nach Inselgruppen) und „Kabupaten & Kota“ (514, Gruppen nach Provinz; Kota mit gleichnamigem Kabupaten zusammenfassbar, 25 Paare)
+- Philippinen: Ebene „Provinzen“ (82 Provinzen und Metro Manila, Gruppen nach den 18 Regionen; Maguindanao del Norte/del Sur seit 2022, Negros Island Region seit 2024, Sulu bei Zamboanga Peninsula seit 2025)
+- Indonesien und Philippinen leuchten auf dem Globus als spielbar
+- Datensätze können in `datasets.json` unter `labels` eigene Texte für „Zusammenfassen“, „Grenzen hervorheben“ und „Gruppe beim Namen“ setzen
+- Globus: nur das angewählte Land leuchtet und pulsiert, die übrigen spielbaren Länder sind nur farblich abgehoben
+- GeoGuessr-Länderliste neu geprüft (Stand GeoHints 2026-11-26): u. a. Panama, Namibia, Oman, Katar, Libanon, Kosovo, Zypern und Pakistan ergänzt; seltene Länder getrennt unter `rare`
+- Fehler behoben: Beim Erkunden (und „Karte ansehen“ nach einer Runde) war der Name des angeklickten Gebiets hinter der Frageleiste verdeckt. Er steht jetzt groß in der Leiste, darüber Land und Gruppe; Meldungen erscheinen immer unter der Leiste
+- Fehler behoben: Konsolenfehler beim Überfahren der Karte nach einem Wechsel der Ebene
+- Brasilien: Ebene „Bundesstaaten“ (27, Gruppen nach Großregion) und Spezialebene „Vorwahlbereiche (DDD)“ (67 zweistellige Ortsvorwahlen, Gruppen nach Bundesstaat), beide aus den IBGE-Gemeinden zusammengesetzt
+- Argentinien (24 Provinzen, Gruppen nach Region), Peru (26 Regionen inkl. Lima Metropolitana und Callao), USA (50 Staaten und DC, Gruppen nach Census-Region), Kanada (13 Provinzen und Territorien, Gruppen nach Region), Mexiko (32 Bundesstaaten)
+- Spezialebenen, die über die üblichen Verwaltungsgebiete hinausgehen, stehen in der Ebenen-Auswahl mit ★ in Violett und erklären sich in einem Hinweis darunter (`"special": true` und `note` in `datasets.json`)
+- Fehler behoben: Bei sehr großen Ländern (USA, Kanada) blieb die Karte leer, weil der Kartenbereich über den Pol hinausging
+
 ## 0.6.0 – 2026-12-04
 - Neues Design: Logo „geoquiz“ mit Favicon, Schriften Space Grotesk und Inter
 - Helle Darstellung „Papieratlas“ (Papier und Petrol) und dunkle Darstellung „Gletscher“ (Nachtblau und Eisblau), umschaltbar in den Einstellungen (Standard: wie im System)
