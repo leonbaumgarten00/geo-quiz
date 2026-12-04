@@ -2,7 +2,9 @@
 
 Seterra-artiges Klickquiz zum Lernen von Verwaltungseinheiten für GeoGuessr. Start: deutsche Landkreise und kreisfreie Städte (400).
 
-Spielen: https://leonbaumgarten00.github.io/geo-quiz/
+Spielen: https://leonbaumgarten00.github.io/geo-quiz/ (Testversion von `dev`: https://leonbaumgarten00.github.io/geo-quiz/dev/)
+
+Branches, Versionen und Änderungen: siehe [CHANGELOG.md](CHANGELOG.md).
 
 ## Funktionen
 - Ein Name erscheint, man klickt das passende Gebiet. Fehlklicks zählen, nach 3 Fehlversuchen blinkt die Lösung.
@@ -12,7 +14,7 @@ Spielen: https://leonbaumgarten00.github.io/geo-quiz/
 - Option: kreisfreie Städte mit gleichnamigem angrenzenden Landkreis zusammenfassen (24 Paare, z. B. München).
 
 ## Aufbau
-- `docs/` ist die App (statisch, kein Build-Schritt; wird von GitHub Pages ausgeliefert). Lokal: `cd docs && python3 -m http.server`.
+- `docs/` ist die App (statisch, kein Build-Schritt). `.github/workflows/pages.yml` veröffentlicht `main` unter `/` und `dev` unter `/dev/`. Lokal: `cd docs && python3 -m http.server`.
 - `docs/app.js`: Spiellogik, Karte mit MapLibre GL JS (`docs/vendor/`, BSD-3-Clause).
 - `docs/data/datasets.json`: Liste der Karten. Ein neues Land = neuer Eintrag + neue Datensatzdatei.
 - `docs/data/<id>.json`: `{title, attribution, bounds, merge[], regions[{id,name,type,group,area,c,bbox}], kreise (GeoJSON, properties.id), laender (GeoJSON)}`.

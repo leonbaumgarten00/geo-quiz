@@ -10,7 +10,8 @@ const ROAD_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const ATLAS_STYLE = {version: 8, sources: {}, layers: [{id: 'sea', type: 'background', paint: {'background-color': '#2f6f7e'}}]};
 // Ebenen der Straßenkarte, die für das Quiz nichts bringen, aber Leistung kosten (Gebäude, POIs, Relief …)
 const DROP = /^(building|poi_|road_one_way|aeroway|airport|landuse_(pitch|track|cemetery|hospital|school)|park_outline|natural_earth|.*hatching|road_area_pattern|highway-name-(path|minor)|highway-shield-us|road_shield_us|water_name|tunnel_(path|service|minor))/;
-const V = '7';   // bei Datenänderungen erhöhen, damit Browser keine alte Fassung aus dem Cache nehmen
+const APP_VERSION = '0.5.0-dev';   // siehe CHANGELOG.md; auf dev mit Zusatz „-dev“
+const V = APP_VERSION;             // Cache-Busting für Datendateien
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
@@ -25,6 +26,7 @@ const state = new Map();   // Roh-ID -> Status (todo/off/ok1…/fail)
 
 // ---------- Start ----------
 async function init() {
+  for (const el of document.querySelectorAll('.ver')) el.textContent = 'Version ' + APP_VERSION;
   const st = store.get('gq.style'); if (st) $('optStyle').value = st;
   for (const [k, id] of OPTS) { const v = store.get('gq.' + k); if (v !== null) $(id).checked = v; }
   catalog = await (await fetch('data/datasets.json?v=' + V)).json();

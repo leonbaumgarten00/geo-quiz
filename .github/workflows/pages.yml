@@ -1,0 +1,41 @@
+# Baut die Website aus beiden Branches: main unter /, dev unter /dev/.
+# Läuft bei Pushes auf main und nach jedem Push auf dev (über den Workflow „Dev-Änderung“),
+# damit die Veröffentlichung immer vom Standard-Branch aus geschieht.
+name: Pages
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: ["Dev-Änderung"]
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main, path: main}
+      - uses: actions/checkout@v4
+        with: {ref: dev, path: dev}
+        continue-on-error: true
+      - name: Seite zusammensetzen
+        run: |
+          mkdir site
+          cp -r main/docs/. site/
+          if [ -d dev/docs ]; then mkdir site/dev && cp -r dev/docs/. site/dev/; fi
+          touch site/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: {path: site}
+      - id: deployment
+        uses: actions/deploy-pages@v4

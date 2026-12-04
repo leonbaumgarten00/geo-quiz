@@ -1,0 +1,30 @@
+# Changelog
+
+Versionen nach [Semantic Versioning](https://semver.org/lang/de/): MAJOR.MINOR.PATCH.
+Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf `dev` trägt sie den Zusatz `-dev`.
+
+## Ablauf
+- Neue Funktionen entstehen auf `dev` und sind unter https://leonbaumgarten00.github.io/geo-quiz/dev/ testbar.
+- Erst nach Leons Bestätigung wird `dev` in `main` übernommen, der Zusatz `-dev` entfernt und die Version als Tag `vX.Y.Z` markiert.
+- `main` ist die Version unter https://leonbaumgarten00.github.io/geo-quiz/.
+
+## 0.5.0 (in Arbeit)
+- Versionsnummer im Hauptmenü und in den Einstellungen
+- Testvorschau von `dev` unter `/dev/` (GitHub-Actions-Workflow)
+
+## 0.4.0 – 2026-12-04
+- Hauptmenü mit drehbarem Globus, verfügbare Länder leuchten
+- Einstellungsmenü hinter dem Zahnrad
+- Leistung: Gebäude, POIs, Relief u. a. aus der Straßenkarte entfernt, Kachelbereich begrenzt
+- Nachbarländer sichtbar, Staatsgrenze dick, Bundesländergrenzen dünn und gestrichelt
+
+## 0.3.0 – 2026-12-04
+- Umzug auf GitHub Pages
+- Karte mit MapLibre GL und Vektorkacheln von OpenFreeMap (flüssiges Zoomen)
+
+## 0.2.0 – 2026-12-04
+- Option: kreisfreie Städte mit gleichnamigem Landkreis zusammenfassen
+- Straßenkarte mit Ortsnamen als Hintergrund
+
+## 0.1.0 – 2026-12-04
+- Klickquiz für die 400 Landkreise und kreisfreien Städte im Seterra-Stil
