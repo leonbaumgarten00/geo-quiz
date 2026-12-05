@@ -8,6 +8,12 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - Erst nach Leons Bestätigung wird `dev` in `main` übernommen, der Zusatz `-dev` entfernt und die Version als Tag `vX.Y.Z` markiert.
 - `main` ist die Version unter https://leonbaumgarten00.github.io/geo-quiz/.
 
+## 1.5.3 (in Arbeit auf dev)
+- Fehlerbehebung Eingeben: Die Tippfehler-Toleranz nahm auch den Namen eines anderen Gebiets als richtig an (z. B. „South Carolina“ für North Carolina, „Hamburg“ für Harburg, „Davao del Sur“ für Lanao del Sur). Jetzt zählt das als falsch
+- Fehlerbehebung: Wer ein Land oder eine Ebene wählt und sofort „Spiel starten“ drückt, spielte noch den alten Datensatz (oder beim ersten Mal blieb die App hängen); bei schnell nacheinander gewählten Ländern konnte das falsche Land geladen werden. Die Knöpfe warten jetzt, bis die Karte geladen ist, und nur die zuletzt gewählte zählt
+- Fehlerbehebung: „Karte erkunden“ nach „Fehler üben“ zeigte nur die Fehler-Gebiete der letzten Runde, jetzt wieder die ganze Auswahl
+- Leistung: Der Globus im Hauptmenü zeichnet nicht mehr ununterbrochen neu, solange kein Land gewählt ist (schont den Akku)
+
 ## 1.5.2 (in Arbeit auf dev)
 - Eingeben: Die Meldung „Richtig: …“ nach einer richtigen Antwort ist wieder lesbar. Sie wurde vorher zu einer winzigen Ellipse zusammengedrückt, weil ihre Klasse `info` mit der des ⓘ-Symbols zusammenfiel
 - Auswählen: Pro Region zählen höchstens drei Fehlklicks in die Statistik. Sobald die richtige Region rot blinkt, wirken sich weitere Fehlklicks nicht mehr auf die Treffsicherheit aus
