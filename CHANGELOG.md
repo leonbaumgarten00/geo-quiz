@@ -9,6 +9,12 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - `main` ist die Version unter https://leonbaumgarten00.github.io/geo-quiz/.
 
 ## 1.1.0 (in Arbeit auf dev)
+- Handy-Layout überarbeitet (Desktop unverändert): keine überlappenden Kacheln mehr, Hoch- und Querformat getrennt angepasst
+  - Hauptmenü: Länder-Kachel als ein-/ausklappbares Blatt am unteren Rand (quer: rechts), klappt beim Drehen des Globus ein und beim Wählen eines Landes auf; „Spiel starten“ bleibt immer sichtbar
+  - Beschreibung („Worum geht’s?“) und Globus-Legende ein-/ausklappbar, Länder-Chips als wischbare Zeile
+  - Spielleiste in einer Zeile: Zurück, Frage mit Pfeilen und Werten, Knöpfe für Sprache/Farbthema/Einstellungen hinter einem „…“-Menü
+  - Ergebnis-Kachel einklappbar, damit die Karte darunter sichtbar und bedienbar ist; Knöpfe bleiben unten sichtbar
+  - Quellenangabe der Karte auf dem Handy eingeklappt (Tippen auf „i“)
 
 ## 1.0.0 – 2026-12-04
 Erste stabile Version. Enthält alles, was auf dev als 0.7.0 entwickelt wurde.
