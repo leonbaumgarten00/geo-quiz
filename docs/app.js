@@ -29,7 +29,7 @@ const ROAD_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const atlasStyle = () => ({version: 8, sources: {}, layers: [{id: 'sea', type: 'background', paint: {'background-color': PAL[theme()].sea}}]});
 // Ebenen der Straßenkarte, die für das Quiz nichts bringen, aber Leistung kosten (Gebäude, POIs, Relief …)
 const DROP = /^(building|poi_|road_one_way|aeroway|airport|landuse_(pitch|track|cemetery|hospital|school)|park_outline|natural_earth|.*hatching|road_area_pattern|highway-name-(path|minor)|highway-shield-us|road_shield_us|water_name|tunnel_(path|service|minor))/;
-const APP_VERSION = '1.4.0-dev';   // siehe CHANGELOG.md; Entwicklungsstände auf dev mit Zusatz „-dev“
+const APP_VERSION = '1.5.0-dev';   // siehe CHANGELOG.md; Entwicklungsstände auf dev mit Zusatz „-dev“
 const V = APP_VERSION;             // Cache-Busting für Datendateien
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
@@ -80,7 +80,7 @@ async function init() {
   try { geoCountries = (await (await fetch('data/geoguessr-coverage.json?v=' + V)).json()).countries; } catch (e) { console.error(e); }
   initGlobe(countries);
   // Kein Land vorgewählt: der Globus dreht sich, bis jemand ein Land anklickt
-  globe.jumpTo({center: [-15, 30], zoom: gz(1.6)});
+  globe.jumpTo({center: [-15, 30], zoom: homeZoom(30)});
 }
 function renderChips() {
   $('chips').innerHTML = countries.map(id => `<button class="chip" type="button" data-c="${esc(id)}">${esc(dsT(catalog.find(c => c.country === id), 'countryName'))}</button>`).join('');
@@ -104,8 +104,6 @@ function applyLang() {
 
 // ---------- Hauptmenü: Globus ----------
 let globe = null, spin = true, spinT = 0, globeActive = [], geoCountries = [], infoId = null;
-// Zoomstufe an die Größe des Globus-Bereichs anpassen (Bezug: 900 px), damit er auf dem Handy ganz sichtbar bleibt
-const gz = z => { const el = $('globe'); return Math.max(0, z + Math.log2(Math.min(el.clientWidth, el.clientHeight) / 900)); };
 // Drei Stufen: spielbar (Akzentfarbe), kommt in GeoGuessr vor (helles Land), sonst (gedämpft)
 function landColor(active) {
   const c = PAL[theme()], hov = ['boolean', ['feature-state', 'hover'], false];
@@ -151,8 +149,32 @@ addEventListener('themechange', () => {
 const RELIEF_OP = {light: {relief: 0.72, sea: 0.85}, dark: {relief: 1, sea: 0.8}};
 const globeTiles = n => ({type: 'raster', tiles: [location.href.replace(/[^/]*([?#].*)?$/, '') + `globe/${n}/{z}/{x}/{y}.webp?v=1`],
   tileSize: 128, maxzoom: 3, attribution: n === 'relief' ? 'Relief: Mapzen Terrain (AWS Open Data)' : undefined});
+// Tischglobus: Erdachse um 23,4° geneigt (Kartendrehung), Halterung aus Meridianring, Achse und Fuß als SVG über der Karte.
+// Wie bei einem echten Globus dreht man ihn vor allem um die Achse; nach oben/unten kippen nur begrenzt
+const TILT = 23.4, LAT_MIN = -25, LAT_MAX = 35;
+// Zoomstufe, bei der der Globus den Radius homeR (Pixel) hat (Formel wie MapLibre: Radius = 512·2^z / (2π·cos Breite))
+let homeR = 200;
+const homeZoom = lat => Math.log2(homeR * 1.04 * 2 * Math.PI * Math.cos(Math.min(LAT_MAX, Math.max(LAT_MIN, lat)) * Math.PI / 180) / 512);
+const STAND_SVG = `<svg viewBox="-150 -150 300 345" aria-hidden="true"><defs>
+  <linearGradient id="stM" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--st1)"/><stop offset=".45" stop-color="var(--st2)"/><stop offset="1" stop-color="var(--st3)"/></linearGradient>
+  <linearGradient id="stF" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--st3)"/><stop offset=".35" stop-color="var(--st1)"/><stop offset=".6" stop-color="var(--st2)"/><stop offset="1" stop-color="var(--st3)"/></linearGradient>
+  <radialGradient id="stS" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#000" stop-opacity=".55"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>
+  <ellipse cx="0" cy="186" rx="86" ry="13" fill="url(#stS)"/>
+  <path d="M-7 112 C-7 128 -5 140 -9 152 L9 152 C5 140 7 128 7 112 Z" fill="url(#stF)"/>
+  <path d="M-12 150 h24 l3 6 h-30 Z" fill="url(#stF)"/>
+  <path d="M-30 156 h60 c4 0 7 2 9 5 l14 15 h-106 l14 -15 c2 -3 5 -5 9 -5 Z" fill="url(#stF)"/>
+  <rect x="-62" y="175" width="124" height="9" rx="3.5" fill="url(#stF)"/>
+  <g transform="rotate(${TILT})">
+    <path d="M0 -121 V-101 M0 101 V121" stroke="url(#stF)" stroke-width="5" stroke-linecap="round"/>
+    <circle r="106" fill="none" stroke="url(#stM)" stroke-width="6.5"/>
+    <circle r="107.6" fill="none" stroke="var(--st4)" stroke-width="2.2" stroke-dasharray="0.45 5.1" opacity=".45"/>
+    <circle r="102.9" fill="none" stroke="var(--st4)" stroke-width=".6" opacity=".45"/>
+    <circle cy="-121" r="5.5" fill="url(#stM)"/><circle cy="121" r="5.5" fill="url(#stM)"/>
+  </g></svg>`;
 function initGlobe(active) {
-  globe = new maplibregl.Map({container: 'globe', center: [10, 30], zoom: 1.4, minZoom: 0, maxZoom: 5,
+  globe = new maplibregl.Map({container: 'globe', center: [10, 30], zoom: 1.4, bearing: -TILT, minZoom: -2, maxZoom: 5,
+    // kippen nur begrenzt (Globus steckt in der Halterung), gilt für Ziehen und Kamerafahrten
+    transformConstrain: (c, z) => ({center: new maplibregl.LngLat(c.lng, Math.min(LAT_MAX, Math.max(LAT_MIN, c.lat))).wrap(), zoom: Math.min(5, Math.max(-2, z))}),
     attributionControl: {compact: true, customAttribution: 'Natural Earth'}, dragRotate: false, touchPitch: false,
     style: {version: 8, projection: {type: 'globe'},
       // Atmosphärenschimmer um den Globus, er schwebt vor dem Sternenhimmel (#globe in index.html)
@@ -169,18 +191,43 @@ function initGlobe(active) {
   globeActive = active;
   globe.on('load', () => glowOn(country));
   globe.touchZoomRotate.disableRotation();
+  // Halterung an Lage und Größe der Globusscheibe anpassen (Mittelpunkt + größter Abstand projizierter Randpunkte)
+  const stand = document.createElement('div'); stand.id = 'stand'; stand.innerHTML = STAND_SVG;
+  $('globe').appendChild(stand);
+  const dest = (lng, lat, deg) => {
+    const p1 = lat * Math.PI / 180, d = deg * Math.PI / 180;
+    const p2 = Math.asin(Math.sin(p1) * Math.cos(d));
+    return [lng + Math.atan2(Math.sin(d) * Math.cos(p1), Math.cos(d) - Math.sin(p1) * Math.sin(p2)) * 180 / Math.PI, p2 * 180 / Math.PI];
+  };
+  const place = () => {
+    const c = globe.getCenter(), p0 = globe.project(c);
+    let r = 0;
+    for (let a = 60; a <= 90; a += 1.5) { const q = globe.project(dest(c.lng, c.lat, a)); r = Math.max(r, Math.hypot(q.x - p0.x, q.y - p0.y)); }
+    const k = r / 100;
+    stand.style.transform = `translate(${p0.x - 150 * k}px,${p0.y - 150 * k}px) scale(${k})`;
+  };
+  globe.on('render', place);
   // Platz für die große Überschrift oben lassen
   // Platz für Überschrift (oben) und schwebende Länder-Kachel (rechts, nur auf breiten Bildschirmen) lassen
   const pad = () => {
-    const h = document.querySelector('.htitle').offsetHeight, card = document.querySelector('.hcard');
-    // Handy hochkant: Kachel liegt als Blatt unten, der Globus bleibt darüber frei
-    if (SHEET.matches) { const ht = document.querySelector('.htitle'); if (h) globe.setPadding({top: ht.offsetTop + h, left: 0, right: 0, bottom: Math.min(card.offsetHeight, innerHeight / 2)}); return; }
-    const right = getComputedStyle(card).position === 'absolute' ? card.offsetWidth + 24 : 0;
-    if (h) globe.setPadding({top: h, left: 0, right, bottom: 0});
+    const ht = document.querySelector('.htitle'), card = document.querySelector('.hcard'), el = $('globe');
+    const h = ht.offsetHeight, H = el.clientHeight, W = el.clientWidth;
+    if (!h) return;
+    // Freier Bereich: unter der Überschrift, über dem Blatt (Handy hochkant) bzw. links neben der Kachel
+    const top = ht.offsetTop + h, bottom = SHEET.matches ? H - Math.min(card.offsetHeight, H / 2) : H;
+    const right = !SHEET.matches && getComputedStyle(card).position === 'absolute' ? card.offsetWidth + 24 : 0;
+    // Tischglobus samt Halterung ist etwa 3,2 Radien hoch (Achse oben 1,27 R, Fuß unten 1,9 R) und 2,5 Radien breit
+    homeR = Math.max(40, Math.min((bottom - top - 16) / 3.25, (W - right - 24) / 2.6, 420));
+    const cy = top + 8 + 1.3 * homeR;
+    const p = {top: Math.round(Math.max(0, 2 * cy - H)), left: 0, right, bottom: Math.round(Math.max(0, H - 2 * cy))}, q = globe.getPadding();   // Mittelpunkt auf Höhe cy
+    if (p.top === q.top && p.bottom === q.bottom && p.right === q.right) return;
+    // setPadding/setZoom würden eine laufende Kamerafahrt (Land gewählt) abbrechen: dann danach anpassen
+    if (globe.isMoving()) { globe.once('moveend', pad); return; }
+    globe.jumpTo({padding: p, zoom: homeZoom(globe.getCenter().lat)});
   };
   pad(); addEventListener('resize', pad); padGlobe = pad;
   // Auf dem Handy ändern ein-/ausklappbare Kacheln ihre Größe: Abstand dann neu berechnen
-  const ro = new ResizeObserver(() => { if (MOB.matches) pad(); });
+  const ro = new ResizeObserver(() => pad());
   ro.observe(document.querySelector('.htitle')); ro.observe(document.querySelector('.hcard'));
   // Globus drehen klappt die Länder-Kachel auf dem Handy ein, damit man mehr sieht
   globe.on('dragstart', () => { if (MOB.matches) foldSheet(true); });
@@ -240,7 +287,7 @@ async function selectCountry(id, fly, dsId) {
   if (dsId) $('selDs').value = dsId;
   $('pick').hidden = false; foldSheet(false);
   await loadDs($('selDs').value);
-  if (fly) { spin = false; const b = ds.bounds; globe.flyTo({center: [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], zoom: gz(1.6), duration: 1600}); }
+  if (fly) { spin = false; const b = ds.bounds; globe.flyTo({center: [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], zoom: homeZoom((b[1] + b[3]) / 2), duration: 1600}); }
 }
 function showHome() {
   if (g.mode === 'play') { g.mode = 'paused'; clearInterval(g.timer); }
