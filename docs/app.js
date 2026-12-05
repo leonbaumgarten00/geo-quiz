@@ -29,7 +29,7 @@ const ROAD_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const atlasStyle = () => ({version: 8, sources: {}, layers: [{id: 'sea', type: 'background', paint: {'background-color': PAL[theme()].sea}}]});
 // Ebenen der Straßenkarte, die für das Quiz nichts bringen, aber Leistung kosten (Gebäude, POIs, Relief …)
 const DROP = /^(building|poi_|road_one_way|aeroway|airport|landuse_(pitch|track|cemetery|hospital|school)|park_outline|natural_earth|.*hatching|road_area_pattern|highway-name-(path|minor)|highway-shield-us|road_shield_us|water_name|tunnel_(path|service|minor))/;
-const APP_VERSION = '1.1.0-dev';   // siehe CHANGELOG.md; Entwicklungsstände auf dev mit Zusatz „-dev“
+const APP_VERSION = '1.1.1-dev';   // siehe CHANGELOG.md; Entwicklungsstände auf dev mit Zusatz „-dev“
 const V = APP_VERSION;             // Cache-Busting für Datendateien
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
@@ -249,6 +249,7 @@ function ensureMap() {
   map.on('mouseout', () => { $('tip').style.display = 'none'; });
   map.on('zoomend', updateDots);
   map.on('move', placeType);
+  map.on('resize', limitBounds);
   compactAttrib(map);
 }
 // Handy: Quellenangabe der Karte zunächst eingeklappt (Tippen auf „i“ zeigt sie)
@@ -285,11 +286,33 @@ function onStyle() {
         map.setLayoutProperty(l.id, 'text-field', ['coalesce', ['get', 'name:de'], ['get', 'name']]);
     }
   }
-  // Kachelbereich auf das Land plus Rand begrenzen: weniger Kacheln laden
-  const b = ds.bounds, px = (b[2] - b[0]) * 1.4 + 4, py = (b[3] - b[1]) * 0.6 + 2;
-  const cl = (v, m) => Math.max(-m, Math.min(m, v));   // große Länder (USA, Kanada): nicht über Pol und Datumsgrenze hinaus
-  map.setMaxBounds([[cl(b[0] - px, 180), cl(b[1] - py, 85)], [cl(b[2] + px, 180), cl(b[3] + py, 85)]]);
+  limitBounds();
   addLayers();
+}
+// Kachelbereich auf das Land plus Rand begrenzen: weniger Kacheln laden (neu bei Größenänderung, z. B. Handy drehen)
+function limitBounds() {
+  if (!map || !ds) return;
+  const b = ds.bounds, px = (b[2] - b[0]) * 1.4 + 4, py = (b[3] - b[1]) * 0.6 + 2;
+  let w = b[0] - px, so = b[1] - py, e = b[2] + px, n = b[3] + py;
+  // Der erlaubte Bereich muss größer sein als der Bildschirm beim Blick aufs ganze Land, sonst lässt sich die Karte
+  // nicht verschieben (große Länder wie USA und Kanada, Handy im Hoch- oder Querformat). Mindestens 1,1 Bildschirme.
+  const cam = map.cameraForBounds([[b[0], b[1]], [b[2], b[3]]], {padding: mapPadding()}), cv = map.getContainer();
+  if (cam) {
+    const ws = 512 * 2 ** cam.zoom, dx = cv.clientWidth / ws * 360 * 0.55, dy = cv.clientHeight / ws * 0.55;
+    const Y = lat => (1 - Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) / Math.PI) / 2;
+    const lat = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180 / Math.PI;
+    const cx = (b[0] + b[2]) / 2, cy = (Y(b[1]) + Y(b[3])) / 2;
+    // Reicht der Platz auf einer Seite nicht (Datumsgrenze, Pol), den Rest auf der anderen Seite anhängen
+    let lo = cx - dx, hi = cx + dx;
+    if (lo < -179.9) hi += -179.9 - lo; if (hi > 179.9) lo -= hi - 179.9;
+    let ys = cy + dy, yn = cy - dy;
+    const yMax = Y(-85), yMin = Y(85);
+    if (yn < yMin) ys += yMin - yn; if (ys > yMax) yn -= ys - yMax;
+    w = Math.min(w, lo); e = Math.max(e, hi); so = Math.min(so, lat(Math.min(ys, yMax))); n = Math.max(n, lat(Math.max(yn, yMin)));
+  }
+  const cl = (v, m) => Math.max(-m, Math.min(m, v));   // nicht über Pol und Datumsgrenze hinaus
+  // Längengrad knapp unter 180: genau ±180 sperrt in MapLibre das seitliche Verschieben (USA, Kanada)
+  map.setMaxBounds([[cl(w, 179.9), cl(so, 85)], [cl(e, 179.9), cl(n, 85)]]);
 }
 function addLayers() {
   if (!ds || !styleReady || map.getSource('kreise')) { if (map.getSource('kreise')) applyOptions(); return; }
