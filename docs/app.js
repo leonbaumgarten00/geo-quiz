@@ -29,7 +29,7 @@ const ROAD_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const atlasStyle = () => ({version: 8, sources: {}, layers: [{id: 'sea', type: 'background', paint: {'background-color': PAL[theme()].sea}}]});
 // Ebenen der Straßenkarte, die für das Quiz nichts bringen, aber Leistung kosten (Gebäude, POIs, Relief …)
 const DROP = /^(building|poi_|road_one_way|aeroway|airport|landuse_(pitch|track|cemetery|hospital|school)|park_outline|natural_earth|.*hatching|road_area_pattern|highway-name-(path|minor)|highway-shield-us|road_shield_us|water_name|tunnel_(path|service|minor))/;
-const APP_VERSION = '1.2.0-dev';   // siehe CHANGELOG.md; Entwicklungsstände auf dev mit Zusatz „-dev“
+const APP_VERSION = '1.3.0-dev';   // siehe CHANGELOG.md; Entwicklungsstände auf dev mit Zusatz „-dev“
 const V = APP_VERSION;             // Cache-Busting für Datendateien
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
@@ -135,26 +135,35 @@ function renderInfo() {
 // Darstellung gewechselt (Einstellung oder System): Globus umfärben, Karte mit neuen Farben neu aufbauen
 addEventListener('themechange', () => {
   COLORS = FEED[theme()];
-  if (globe && globe.isStyleLoaded()) {
+  if (globe && globe.getLayer('glow')) {
     const c = PAL[theme()];
     globe.setPaintProperty('ocean', 'background-color', c.ocean);
     globe.setPaintProperty('land', 'fill-color', landColor(globeActive));
     globe.setPaintProperty('edge', 'line-color', c.edge);
     globe.setPaintProperty('glow', 'line-color', c.glow);
+    globe.setPaintProperty('sea', 'raster-opacity', RELIEF_OP[theme()].sea);
+    globe.setPaintProperty('relief', 'raster-opacity', RELIEF_OP[theme()].relief);
   }
   if (map) { ready = false; styleReady = false; map.setMaxBounds(null); map.setStyle(styleUrl()); }
 });
+// Relief (Gebirge schattiert) und Meerestiefen: durchsichtige Rasterkacheln aus docs/globe (scripts/build_globe_tiles.py),
+// legen nur Licht und Schatten über die Farben. tileSize 128 = doppelte Auflösung, sonst wirkt das Relief verwaschen
+const RELIEF_OP = {light: {relief: 0.72, sea: 0.85}, dark: {relief: 1, sea: 0.8}};
+const globeTiles = n => ({type: 'raster', tiles: [location.href.replace(/[^/]*([?#].*)?$/, '') + `globe/${n}/{z}/{x}/{y}.webp?v=1`],
+  tileSize: 128, maxzoom: 3, attribution: n === 'relief' ? 'Relief: Mapzen Terrain (AWS Open Data)' : undefined});
 function initGlobe(active) {
   globe = new maplibregl.Map({container: 'globe', center: [10, 30], zoom: 1.4, minZoom: 0, maxZoom: 5,
     attributionControl: {compact: true, customAttribution: 'Natural Earth'}, dragRotate: false, touchPitch: false,
     style: {version: 8, projection: {type: 'globe'},
       // Atmosphärenschimmer um den Globus, er schwebt vor dem Sternenhimmel (#globe in index.html)
       sky: {'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 4, 0.8, 6, 0]},
-      sources: {w: {type: 'geojson', data: 'data/world.json?v=' + V, promoteId: 'id'}},
+      sources: {w: {type: 'geojson', data: 'data/world.json?v=' + V, promoteId: 'id'}, sea: globeTiles('sea'), relief: globeTiles('relief')},
       layers: [
         {id: 'ocean', type: 'background', paint: {'background-color': PAL[theme()].ocean}},
+        {id: 'sea', type: 'raster', source: 'sea', paint: {'raster-opacity': RELIEF_OP[theme()].sea, 'raster-fade-duration': 0}},
         {id: 'land', type: 'fill', source: 'w', paint: {'fill-color': landColor(active)}},
-        {id: 'edge', type: 'line', source: 'w', paint: {'line-color': PAL[theme()].edge, 'line-width': 0.6}},
+        {id: 'relief', type: 'raster', source: 'relief', paint: {'raster-opacity': RELIEF_OP[theme()].relief, 'raster-fade-duration': 0}},
+        {id: 'edge', type: 'line', source: 'w', paint: {'line-color': PAL[theme()].edge, 'line-width': 0.6, 'line-opacity': 0.75}},
         {id: 'glow', type: 'line', source: 'w', filter: ['==', ['get', 'id'], country || ''],
           paint: {'line-color': PAL[theme()].glow, 'line-width': 9, 'line-blur': 7, 'line-opacity': 0.8}}]}});
   globeActive = active;
@@ -179,7 +188,7 @@ function initGlobe(active) {
   // Leuchten pulsieren lassen und langsam drehen, bis jemand den Globus anfasst
   let ph = 0;
   const loop = () => {
-    if (!$('home').hidden && globe.isStyleLoaded()) {
+    if (!$('home').hidden && globe.getLayer('glow')) {
       ph += 0.04; globe.setPaintProperty('glow', 'line-opacity', 0.55 + 0.35 * Math.sin(ph));
       if (spin && !globe.isMoving()) { const c = globe.getCenter(); globe.setCenter([c.lng + 0.08, c.lat]); }
     }
