@@ -29,7 +29,7 @@ const ROAD_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const atlasStyle = () => ({version: 8, sources: {}, layers: [{id: 'sea', type: 'background', paint: {'background-color': PAL[theme()].sea}}]});
 // Ebenen der Straßenkarte, die für das Quiz nichts bringen, aber Leistung kosten (Gebäude, POIs, Relief …)
 const DROP = /^(building|poi_|road_one_way|aeroway|airport|landuse_(pitch|track|cemetery|hospital|school)|park_outline|natural_earth|.*hatching|road_area_pattern|highway-name-(path|minor)|highway-shield-us|road_shield_us|water_name|tunnel_(path|service|minor))/;
-const APP_VERSION = '1.5.1-dev';   // siehe CHANGELOG.md; Entwicklungsstände auf dev mit Zusatz „-dev“
+const APP_VERSION = '1.5.2-dev';   // siehe CHANGELOG.md; Entwicklungsstände auf dev mit Zusatz „-dev“
 const V = APP_VERSION;             // Cache-Busting für Datendateien
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
@@ -658,14 +658,16 @@ function submitType(e) {
 }
 function answer(id) {
   if (g.mode !== 'play' || !g.scopeSet.has(id) || (g.res[id] && !g.hard)) return;
-  g.clicks++;
   if (id === g.cur) {
+    g.clicks++;
     const cls = ['ok1', 'ok2', 'ok3'][g.tries] || 'fail';
     stopHint(); g.res[id] = cls; setCls(id, cls); SFX.ok();
     if (g.hard) setTimeout(() => { if (hidden()) setCls(id, 'todo'); }, 700);   // nur kurz aufleuchten
     next();
   } else {
-    g.tries++; g.triesBy[g.cur] = g.tries; SFX.bad();
+    // höchstens drei Fehlklicks je Region zählen; danach blinkt die Lösung und weitere Fehlklicks sind frei
+    if (g.tries < 3) { g.clicks++; g.tries++; g.triesBy[g.cur] = g.tries; }
+    SFX.bad();
     setFlag(id, 'wrong', true); setTimeout(() => setFlag(id, 'wrong', false), 650);
     toast(t('wrong', {name: byId.get(id).name}));
     if (g.tries >= 3 && !g.hint) startHint(g.cur);
@@ -715,10 +717,10 @@ function finish() {
 
 // ---------- Anzeige ----------
 const toastT = {};
-function toast(msg, info, el = 'toast') {
+function toast(msg, good, el = 'toast') {
   const t = $(el), ask = document.querySelector('.ask');
   if (el === 'toast' && ask && $('home').hidden) t.style.top = ask.getBoundingClientRect().bottom - $('wrap').getBoundingClientRect().top + 10 + 'px';
-  t.textContent = msg; t.classList.add('on'); t.classList.toggle('info', !!info);
+  t.textContent = msg; t.classList.add('on'); t.classList.toggle('good', !!good);   // nicht „info“: die Klasse gehört dem ⓘ-Symbol
   clearTimeout(toastT[el]); toastT[el] = setTimeout(() => t.classList.remove('on'), 1800);
 }
 function stats() {

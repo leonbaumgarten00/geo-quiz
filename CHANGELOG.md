@@ -8,6 +8,10 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - Erst nach Leons Bestätigung wird `dev` in `main` übernommen, der Zusatz `-dev` entfernt und die Version als Tag `vX.Y.Z` markiert.
 - `main` ist die Version unter https://leonbaumgarten00.github.io/geo-quiz/.
 
+## 1.5.2 (in Arbeit auf dev)
+- Eingeben: Die Meldung „Richtig: …“ nach einer richtigen Antwort ist wieder lesbar. Sie wurde vorher zu einer winzigen Ellipse zusammengedrückt, weil ihre Klasse `info` mit der des ⓘ-Symbols zusammenfiel
+- Auswählen: Pro Region zählen höchstens drei Fehlklicks in die Statistik. Sobald die richtige Region rot blinkt, wirken sich weitere Fehlklicks nicht mehr auf die Treffsicherheit aus
+
 ## 1.5.1 (in Arbeit auf dev)
 - Tischglobus-Halterung überarbeitet: Halbmeridian (etwas mehr als ein Halbkreis) statt vollem Ring, mit Gradteilung, Kanten und Glanzlicht; Achsstifte mit Kappen; geschwungener Tragarm außen am Globus vorbei zur Meridianmitte; gedrechselte Säule und runder, zweistufiger Sockel (hell Holz mit Messing, dunkel lackiert mit Metall)
 
