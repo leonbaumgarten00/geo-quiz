@@ -29,13 +29,13 @@ const ROAD_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const atlasStyle = () => ({version: 8, sources: {}, layers: [{id: 'sea', type: 'background', paint: {'background-color': PAL[theme()].sea}}]});
 // Ebenen der Straßenkarte, die für das Quiz nichts bringen, aber Leistung kosten (Gebäude, POIs, Relief …)
 const DROP = /^(building|poi_|road_one_way|aeroway|airport|landuse_(pitch|track|cemetery|hospital|school)|park_outline|natural_earth|.*hatching|road_area_pattern|highway-name-(path|minor)|highway-shield-us|road_shield_us|water_name|tunnel_(path|service|minor))/;
-const APP_VERSION = '1.1.1-dev';   // siehe CHANGELOG.md; Entwicklungsstände auf dev mit Zusatz „-dev“
+const APP_VERSION = '1.2.0-dev';   // siehe CHANGELOG.md; Entwicklungsstände auf dev mit Zusatz „-dev“
 const V = APP_VERSION;             // Cache-Busting für Datendateien
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
-const OPTS = [['labels', 'optLabels'], ['merge', 'optMerge'], ['dots', 'optDots'], ['states', 'optStates'], ['grp', 'optGrp'], ['hard', 'optHard']];
+const OPTS = [['labels', 'optLabels'], ['merge', 'optMerge'], ['dots', 'optDots'], ['states', 'optStates'], ['grp', 'optGrp'], ['hard', 'optHard'], ['sound', 'optSound']];
 
 let countries = [], catalog = [], ds = null, dsMeta = null, map = null, ready = false, styleReady = false, country = null;
 let regions = [], byId = new Map(), members = new Map(), canon = new Map(), rawById = new Map();
@@ -46,6 +46,25 @@ const state = new Map();   // Roh-ID -> Status (todo/off/ok1…/fail)
 const MOB = matchMedia('(max-width:760px),(max-height:500px) and (hover:none)');
 const SHEET = matchMedia('(max-width:760px) and (min-height:501px)');   // Länder-Kachel als Blatt unten
 let padGlobe = () => {};
+
+// ---------- Töne (Set „Tropfen“, live per Web Audio erzeugt; Stummschalter in den Einstellungen) ----------
+const SFX = (() => {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  let ctx = null, out = null;
+  function tone(f, f2, t, d, gain) {
+    if (!AC || !$('optSound').checked) return;
+    if (!ctx) { ctx = new AC(); out = ctx.createGain(); out.gain.value = .7; out.connect(ctx.destination); }
+    if (ctx.state === 'suspended') ctx.resume();
+    const now = ctx.currentTime + t, o = ctx.createOscillator(), v = ctx.createGain();
+    o.frequency.setValueAtTime(f, now); o.frequency.exponentialRampToValueAtTime(f2, now + d);
+    v.gain.setValueAtTime(0, now); v.gain.linearRampToValueAtTime(gain, now + .005); v.gain.exponentialRampToValueAtTime(.0001, now + d);
+    o.connect(v).connect(out); o.start(now); o.stop(now + d + .05);
+  }
+  return {
+    click: () => tone(500, 1300, 0, .05, .2),
+    ok: () => { tone(600, 1500, 0, .09, .22); tone(900, 2200, .1, .12, .22); },
+    bad: () => tone(420, 140, 0, .28, .3)};
+})();
 
 // ---------- Start ----------
 async function init() {
@@ -512,10 +531,10 @@ function submitType(e) {
     const cls = ['ok1', 'ok2', 'ok3'][g.tries] || 'fail';
     g.res[id] = cls; setFlag(id, 'cur', false); setCls(id, cls);
     if (g.hard) setTimeout(() => { if (hidden()) setCls(id, 'todo'); }, 700);
-    toast(t('correct', {name: r.name}), true);
+    SFX.ok(); toast(t('correct', {name: r.name}), true);
     next();
   } else {
-    g.tries++; g.triesBy[id] = g.tries;
+    g.tries++; g.triesBy[id] = g.tries; SFX.bad();
     const tb = $('typeBox'); tb.classList.remove('shake'); void tb.offsetWidth; tb.classList.add('shake');
     $('typeIn').select();
     if (g.tries >= 3) {   // nach drei Fehlversuchen: Lösung zeigen, weiter zur nächsten Region
@@ -532,11 +551,11 @@ function answer(id) {
   g.clicks++;
   if (id === g.cur) {
     const cls = ['ok1', 'ok2', 'ok3'][g.tries] || 'fail';
-    stopHint(); g.res[id] = cls; setCls(id, cls);
+    stopHint(); g.res[id] = cls; setCls(id, cls); SFX.ok();
     if (g.hard) setTimeout(() => { if (hidden()) setCls(id, 'todo'); }, 700);   // nur kurz aufleuchten
     next();
   } else {
-    g.tries++; g.triesBy[g.cur] = g.tries;
+    g.tries++; g.triesBy[g.cur] = g.tries; SFX.bad();
     setFlag(id, 'wrong', true); setTimeout(() => setFlag(id, 'wrong', false), 650);
     toast(t('wrong', {name: byId.get(id).name}));
     if (g.tries >= 3 && !g.hint) startHint(g.cur);
@@ -674,6 +693,8 @@ document.addEventListener('pointerdown', e => {   // Tippen daneben schließt of
   if (!e.target.closest('#btns')) { $('btns').classList.remove('open'); $('bMore').setAttribute('aria-expanded', 'false'); }
   if (!e.target.closest('#bLeg, #legend')) { $('legend').classList.remove('open'); $('bLeg').setAttribute('aria-expanded', 'false'); }
 });
+// Kurzer Klick-Ton für Knöpfe (nicht für „Antwort prüfen“, das hat seinen eigenen Ton)
+document.addEventListener('click', e => { if (e.target.tagName === 'INPUT') return; const b = e.target.closest('button, .seg label, .chip'); if (b && !b.closest('#typeBox')) SFX.click(); }, true);
 $('bLook').onclick = () => { $('result').hidden = true; setAsk('askLook'); };
 addEventListener('keydown', e => {
   if (e.key === 'Escape') $('settings').hidden = true;
