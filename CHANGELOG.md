@@ -8,6 +8,20 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - Erst nach Leons Bestätigung wird `dev` in `main` übernommen, der Zusatz `-dev` entfernt und die Version als Tag `vX.Y.Z` markiert.
 - `main` ist die Version unter https://leonbaumgarten00.github.io/geo-quiz/.
 
+## 1.2.0 (in Arbeit auf dev)
+- Töne (Set „Tropfen“ aus der Sound-Vorschau): kurzer Klick bei Knöpfen, positiver Ton bei richtiger und tiefer Ton bei falscher Antwort, in beiden Spielmodi. Die Töne werden im Browser erzeugt (keine Audiodateien). In den Einstellungen mit „Töne abspielen“ abschaltbar, die Wahl wird gespeichert
+
+## 1.1.1 (in Arbeit auf dev)
+- Fehlerbehebung: Im Spiel ließ sich die Karte bei großen Ländern (USA, Kanada) nicht verschieben, nur zoomen, vor allem auf dem Handy. Ursache: Der erlaubte Kartenbereich endete genau an der Datumsgrenze (sperrt in MapLibre das Verschieben) und war auf schmalen/flachen Bildschirmen kleiner als die Ansicht. Der Bereich ist jetzt immer etwas größer als der Bildschirm und wird beim Drehen des Handys neu berechnet
+
+## 1.1.0 (in Arbeit auf dev)
+- Handy-Layout überarbeitet (Desktop unverändert): keine überlappenden Kacheln mehr, Hoch- und Querformat getrennt angepasst
+  - Hauptmenü: Länder-Kachel als ein-/ausklappbares Blatt am unteren Rand (quer: rechts), klappt beim Drehen des Globus ein und beim Wählen eines Landes auf; „Spiel starten“ bleibt immer sichtbar
+  - Beschreibung („Worum geht’s?“) und Globus-Legende ein-/ausklappbar, Länder-Chips als wischbare Zeile
+  - Spielleiste in einer Zeile: Zurück, Frage mit Pfeilen und Werten, Knöpfe für Sprache/Farbthema/Einstellungen hinter einem „…“-Menü
+  - Ergebnis-Kachel einklappbar, damit die Karte darunter sichtbar und bedienbar ist; Knöpfe bleiben unten sichtbar
+  - Quellenangabe der Karte auf dem Handy eingeklappt (Tippen auf „i“)
+
 ## 1.0.0 – 2026-12-04
 Erste stabile Version. Enthält alles, was auf dev als 0.7.0 entwickelt wurde.
 - Neuer Spielmodus „Eingeben“ neben „Auswählen“ (Wahl im Menü unter „Spielmodus“): ein Gebiet wird markiert und herangezoomt, über ihm erscheint ein Eingabefeld für den Namen, bei Spezialebenen mit Nummern (DDD) für die Vorwahl. Groß-/Kleinschreibung, Akzente, Satzzeichen und kleine Tippfehler sind egal, ä = ae; Zusätze wie „(Stadt)“ oder „Kota“ dürfen fehlen. Nach drei Fehlversuchen wird die Lösung gezeigt. Bestwerte getrennt je Modus

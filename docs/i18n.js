@@ -18,7 +18,7 @@ window.I18N = {
     start: 'Spiel starten', explore: 'Karte erkunden',
     mapStyle: 'Kartenstil', road: 'Straßenkarte (mit Orten und Straßen)', atlas: 'Leere Karte (nur Grenzen)',
     labels: 'Ortsnamen anzeigen (Straßenkarte)', dots: 'Kleine Gebiete zusätzlich als Punkt anklickbar',
-    states: 'Grenzen der Bundesländer hervorheben', grp: 'Bundesland beim Namen anzeigen', done: 'Fertig',
+    states: 'Grenzen der Bundesländer hervorheben', grp: 'Bundesland beim Namen anzeigen', sound: 'Töne abspielen', done: 'Fertig',
     hard: 'Schwerer Modus',
     hardInfo: 'Gefundene Gebiete leuchten nur kurz auf und sehen danach wieder aus wie alle anderen. Die Karte verrät also nicht, was noch übrig ist, und die Runde wird zum Ende hin nicht leichter. Ein Klick auf ein schon gefundenes Gebiet zählt als Fehler. Bestwerte werden getrennt gespeichert.',
     ok1: 'Beim 1. Versuch', ok2: 'Beim 2. Versuch', ok3: 'Beim 3. Versuch', fail: 'Nicht gefunden',
@@ -36,7 +36,7 @@ window.I18N = {
     newBest: 'Neuer Bestwert!', firstRun: 'Erster Durchgang gespeichert.', bestWas: 'Bestwert: {s} % in {t}',
     bestHere: 'Dein Bestwert hier: {s} % in {t}',
     infoAvail: 'Dieses Land ist im Quiz noch nicht verfügbar.', infoGeoYes: 'Kommt in GeoGuessr vor: Es gibt offizielle Street-View-Abdeckung.', infoGeoNo: 'Kommt in GeoGuessr nicht vor: Es gibt keine offizielle Street-View-Abdeckung.',
-    legActive: 'Im Quiz spielbar', legGeo: 'Kommt in GeoGuessr vor', legOff: 'Nicht in GeoGuessr', legAria: 'Legende zum Globus', special: 'Spezialebene: geht über die üblichen Verwaltungsgebiete hinaus.', version: 'Version {v}'
+    legActive: 'Im Quiz spielbar', legGeo: 'Kommt in GeoGuessr vor', legOff: 'Nicht in GeoGuessr', legAria: 'Legende zum Globus', legTog: 'Legende', introTog: 'Worum geht’s?', more: 'Weitere Knöpfe', fold: 'Einklappen', unfold: 'Ausklappen', special: 'Spezialebene: geht über die üblichen Verwaltungsgebiete hinaus.', version: 'Version {v}'
   },
   en: {
     pageTitle: 'geoquiz: learn geography for GeoGuessr',
@@ -54,7 +54,7 @@ window.I18N = {
     start: 'Start game', explore: 'Explore map',
     mapStyle: 'Map style', road: 'Road map (with places and roads)', atlas: 'Blank map (borders only)',
     labels: 'Show place names (road map)', dots: 'Make small areas clickable as a dot',
-    states: 'Highlight state borders', grp: 'Show the state next to the name', done: 'Done',
+    states: 'Highlight state borders', grp: 'Show the state next to the name', sound: 'Play sounds', done: 'Done',
     hard: 'Hard mode',
     hardInfo: 'Areas you find only light up briefly and then look like all the others again. The map never shows what is left, so a round does not get easier towards the end. Clicking an area you have already found counts as a mistake. Best scores are saved separately.',
     ok1: 'First try', ok2: 'Second try', ok3: 'Third try', fail: 'Not found',
@@ -72,6 +72,6 @@ window.I18N = {
     newBest: 'New personal best!', firstRun: 'First round saved.', bestWas: 'Personal best: {s} % in {t}',
     bestHere: 'Your best here: {s} % in {t}',
     infoAvail: 'This country is not available in the quiz yet.', infoGeoYes: 'Appears in GeoGuessr: there is official Street View coverage.', infoGeoNo: 'Does not appear in GeoGuessr: there is no official Street View coverage.',
-    legActive: 'Playable in the quiz', legGeo: 'Appears in GeoGuessr', legOff: 'Not in GeoGuessr', legAria: 'Globe legend', special: 'Special level: goes beyond the usual administrative areas.', version: 'Version {v}'
+    legActive: 'Playable in the quiz', legGeo: 'Appears in GeoGuessr', legOff: 'Not in GeoGuessr', legAria: 'Globe legend', legTog: 'Legend', introTog: 'What is this?', more: 'More buttons', fold: 'Collapse', unfold: 'Expand', special: 'Special level: goes beyond the usual administrative areas.', version: 'Version {v}'
   }
 };
