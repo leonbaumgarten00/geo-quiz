@@ -74,6 +74,7 @@ h1,h2,.disp{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em}
 .field select.special{border-color:var(--sp);box-shadow:0 0 0 2px var(--sp-soft);color:var(--sp)}
 option.sp{color:var(--sp);font-weight:600}
 .spnote{margin:-6px 0 14px;padding:8px 10px;border-radius:8px;background:var(--sp-soft);border-left:3px solid var(--sp);font-size:13px;color:var(--ink)}
+.spnote.offnote{background:var(--raised);border-left-color:var(--muted)}
 .field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px;font-size:14px;color:var(--muted)}
 select{min-height:46px;font-size:15px;font-weight:500;padding:0 12px;border-radius:12px;border:1px solid var(--line2);background:var(--bg);color:var(--ink)}
 label.chk{display:flex;flex-direction:row-reverse;justify-content:space-between;gap:16px;align-items:center;min-height:52px;border-bottom:1px solid var(--line);font-size:15px;cursor:pointer}
@@ -367,6 +368,7 @@ label.chk input:checked::after{transform:translateX(18px)}
       <label class="field"><span data-i18n="level">Ebene</span><select id="selDs"></select></label>
       <p id="dsNote" class="spnote" hidden></p>
       <label class="field"><span id="grpLabel">Gebiet</span><select id="selGroup"></select></label>
+      <p id="grpNote" class="spnote offnote" hidden></p>
       <label class="chk"><input type="checkbox" id="optMerge"> <span data-i18n="merge">Kreisfreie Städte mit gleichnamigem Landkreis zusammenfassen (z. B. München)</span></label>
       <div class="best" id="best"></div>
       <div class="field"><span data-i18n="modeLbl">Spielmodus</span><div class="seg" role="radiogroup" data-i18n-aria="modeLbl"><label><input type="radio" name="gmode" value="click" checked><span data-i18n="modeClick">Auswählen</span></label><label><input type="radio" name="gmode" value="type"><span data-i18n="modeType">Eingeben</span></label></div><small class="modehint" id="modeHint"></small></div>
@@ -392,7 +394,7 @@ label.chk input:checked::after{transform:translateX(18px)}
   </form>
 </section>
 <script src="vendor/maplibre-gl.js"></script>
-<script src="i18n.js?v=1.3.0-dev"></script>
-<script src="app.js?v=1.3.0-dev"></script>
+<script src="i18n.js?v=1.4.0-dev"></script>
+<script src="app.js?v=1.4.0-dev"></script>
 </body>
 </html>
