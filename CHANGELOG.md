@@ -8,6 +8,10 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - Erst nach Leons Bestätigung wird `dev` in `main` übernommen, der Zusatz `-dev` entfernt und die Version als Tag `vX.Y.Z` markiert.
 - `main` ist die Version unter https://leonbaumgarten00.github.io/geo-quiz/.
 
+## 1.4.0 (in Arbeit auf dev)
+- Indonesien, Kabupaten & Kota: unter „Gebiet“ lässt sich jetzt auch nach Inselgruppe spielen (Sumatra, Jawa, Bali & Nusa Tenggara, Kalimantan, Sulawesi, Maluku, Papua), zusätzlich zur Auswahl nach Provinz. Maluku und Papua tragen den Zusatz „kaum in GeoGuessr“ und zeigen beim Auswählen einen Hinweis, dass sie dort praktisch nicht vorkommen
+- Datensätze können Obergruppen haben (`sups` in `datasets.json`, `sup` je Gebiet); sie erscheinen in der Gebietsauswahl als eigener Abschnitt vor den Gruppen
+
 ## 1.3.0 (in Arbeit auf dev)
 - Globus im Hauptmenü detaillierter (Variante A aus der Globus-Vorschau): Gebirge plastisch schattiert, im Meer helle Schelfmeere und dunklere Tiefsee. Farben, Legende und Sternenhimmel bleiben wie bisher. Höhendaten: Mapzen Terrain (AWS Open Data), als Kacheln in `docs/globe/` (erzeugt mit `scripts/build_globe_tiles.py`)
 

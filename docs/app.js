@@ -29,7 +29,7 @@ const ROAD_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const atlasStyle = () => ({version: 8, sources: {}, layers: [{id: 'sea', type: 'background', paint: {'background-color': PAL[theme()].sea}}]});
 // Ebenen der Straßenkarte, die für das Quiz nichts bringen, aber Leistung kosten (Gebäude, POIs, Relief …)
 const DROP = /^(building|poi_|road_one_way|aeroway|airport|landuse_(pitch|track|cemetery|hospital|school)|park_outline|natural_earth|.*hatching|road_area_pattern|highway-name-(path|minor)|highway-shield-us|road_shield_us|water_name|tunnel_(path|service|minor))/;
-const APP_VERSION = '1.3.0-dev';   // siehe CHANGELOG.md; Entwicklungsstände auf dev mit Zusatz „-dev“
+const APP_VERSION = '1.4.0-dev';   // siehe CHANGELOG.md; Entwicklungsstände auf dev mit Zusatz „-dev“
 const V = APP_VERSION;             // Cache-Busting für Datendateien
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
@@ -97,7 +97,7 @@ function applyLang() {
   if (country) renderCountry(); else dsLabels();
   if (ds) showModeHint();
   renderInfo();
-  if (ds) { const all = $('selGroup').querySelector('option[value="*"]'); if (all) all.textContent = t('all', {n: regions.length}); showBest(); }
+  if (ds) { renderGroups($('selGroup').value); showBest(); }
   if (g.ask) $('askName').textContent = t(g.ask);
   if (g.result) renderResult();
 }
@@ -219,7 +219,7 @@ function renderCountry() {
   $('selDs').innerHTML = list.map(c => `<option value="${esc(c.id)}"${c.special ? ' class="sp"' : ''}>${c.special ? '★ ' : ''}${esc(dsT(c, 'level'))} (${c.count})</option>`).join('');
   if (cur && list.some(c => c.id === cur)) $('selDs').value = cur;
   markSpecial();
-  if (dsMeta) { $('dsTitle').textContent = dsT(dsMeta, 'countryName'); $('grpLabel').textContent = dsT(dsMeta, 'groupLabel') || t('area'); }
+  if (dsMeta) { $('dsTitle').textContent = dsT(dsMeta, 'countryName'); $('grpLabel').textContent = (!dsMeta.sups && dsT(dsMeta, 'groupLabel')) || t('area'); /* mit Obergruppen neutral „Gebiet“ */ }
   dsLabels();
 }
 function markSpecial() {
@@ -419,17 +419,32 @@ function rebuild(keepGroup) {
   }
   for (const r of ds.regions) { const c = canon.get(r.id); if (!members.has(c)) members.set(c, []); members.get(c).push(r.id); }
   byId = new Map(regions.map(r => [r.id, r]));
-  const groups = [...new Set(regions.map(r => r.group))].sort((a, b) => a.localeCompare(b, 'de'));
-  const count = gr => regions.filter(r => r.group === gr).length;
-  const prev = keepGroup || $('selGroup').value;
-  $('selGroup').innerHTML = `<option value="*">${esc(t('all', {n: regions.length}))}</option>` +
-    groups.map(gr => `<option value="${esc(gr)}">${esc(gr)} (${count(gr)})</option>`).join('');
-  if (prev && [...$('selGroup').options].some(o => o.value === prev)) $('selGroup').value = prev;
-  $('selGroup').closest('label').hidden = groups.length < 2;   // z. B. Bundesländer: keine Unterteilung
+  renderGroups(keepGroup || $('selGroup').value);
   const s = $('selGroup').value;
   g.mode = 'idle'; clearInterval(g.timer);
-  g.scope = regions.filter(r => s === '*' || r.group === s).map(r => r.id); g.scopeSet = new Set(g.scope); g.res = {};
+  g.scope = regions.filter(r => inSel(r, s)).map(r => r.id); g.scopeSet = new Set(g.scope); g.res = {};
   stopHint(); paint(); fit(); showBest(); updateDots();
+}
+// Auswahl „Gebiet“: alle, eine Gruppe (z. B. Provinz) oder eine Obergruppe (z. B. Inselgruppe, Wert mit Präfix „§“).
+// Obergruppen stehen in datasets.json unter sups (Reihenfolge, off = in GeoGuessr kaum vertreten) und je Gebiet unter r.sup.
+const inSel = (r, s) => s === '*' || r.group === s || (s[0] === '§' && r.sup === s.slice(1));
+function renderGroups(prev) {
+  const groups = [...new Set(regions.map(r => r.group))].sort((a, b) => a.localeCompare(b, 'de'));
+  const count = s => regions.filter(r => inSel(r, s)).length;
+  const opt = (v, label, extra = '') => `<option value="${esc(v)}">${esc(label)} (${count(v)})${extra}</option>`;
+  const sups = (dsMeta.sups || []).filter(x => regions.some(r => r.sup === x.name));
+  let html = `<option value="*">${esc(t('all', {n: regions.length}))}</option>`;
+  if (sups.length) {
+    html += `<optgroup label="${esc(dsT(dsMeta, 'supLabel'))}">` + sups.map(x => opt('§' + x.name, x.name, x.off ? ' · ' + esc(t('supOffShort')) : '')).join('') + '</optgroup>' +
+      `<optgroup label="${esc(dsT(dsMeta, 'groupsLabel') || dsT(dsMeta, 'groupLabel'))}">` + groups.map(gr => opt(gr, gr)).join('') + '</optgroup>';
+  } else html += groups.map(gr => opt(gr, gr)).join('');
+  $('selGroup').innerHTML = html;
+  if (prev && [...$('selGroup').options].some(o => o.value === prev)) $('selGroup').value = prev;
+  $('selGroup').closest('label').hidden = groups.length < 2;   // z. B. Bundesländer: keine Unterteilung
+  // Hinweis bei Obergruppen, die in GeoGuessr kaum vorkommen (Indonesien: Maluku, Papua)
+  const v = $('selGroup').value, off = v[0] === '§' && sups.some(x => x.off && x.name === v.slice(1));
+  $('grpNote').hidden = !off;
+  if (off) $('grpNote').textContent = t('supOff', {name: v.slice(1)});
 }
 const bestKey = () => `gq.best.${ds.id}.${$('selGroup').value}${$('optMerge').checked ? '.m' : ''}${$('optHard').checked ? '.h' : ''}${gameMode() === 'type' ? '.t' : ''}`;
 // Spielmodus: „Auswählen“ (Name lesen, Gebiet anklicken) oder „Eingeben“ (Gebiet markiert, Namen tippen)
@@ -444,7 +459,7 @@ function start(ids) {
   const sel = $('selGroup').value;
   store.set('gq.ds', ds.id); store.set('gq.group.' + ds.id, sel);
   g.key = ids ? '' : bestKey();   // „Fehler üben“ zählt nicht für Bestwerte
-  if (!ids) ids = regions.filter(r => sel === '*' || r.group === sel).map(r => r.id);
+  if (!ids) ids = regions.filter(r => inSel(r, sel)).map(r => r.id);
   g.scope = ids; g.scopeSet = new Set(ids); g.order = shuffle(ids.slice()); g.pos = -1; g.triesBy = {};
   g.hard = $('optHard').checked; g.typing = gameMode() === 'type';
   if (g.cur) setFlag(g.cur, 'cur', false); g.cur = null;
