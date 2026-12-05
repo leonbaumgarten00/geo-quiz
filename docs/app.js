@@ -29,7 +29,7 @@ const ROAD_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const atlasStyle = () => ({version: 8, sources: {}, layers: [{id: 'sea', type: 'background', paint: {'background-color': PAL[theme()].sea}}]});
 // Ebenen der Straßenkarte, die für das Quiz nichts bringen, aber Leistung kosten (Gebäude, POIs, Relief …)
 const DROP = /^(building|poi_|road_one_way|aeroway|airport|landuse_(pitch|track|cemetery|hospital|school)|park_outline|natural_earth|.*hatching|road_area_pattern|highway-name-(path|minor)|highway-shield-us|road_shield_us|water_name|tunnel_(path|service|minor))/;
-const APP_VERSION = '1.5.0-dev';   // siehe CHANGELOG.md; Entwicklungsstände auf dev mit Zusatz „-dev“
+const APP_VERSION = '1.5.1-dev';   // siehe CHANGELOG.md; Entwicklungsstände auf dev mit Zusatz „-dev“
 const V = APP_VERSION;             // Cache-Busting für Datendateien
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
@@ -155,22 +155,61 @@ const TILT = 23.4, LAT_MIN = -25, LAT_MAX = 35;
 // Zoomstufe, bei der der Globus den Radius homeR (Pixel) hat (Formel wie MapLibre: Radius = 512·2^z / (2π·cos Breite))
 let homeR = 200;
 const homeZoom = lat => Math.log2(homeR * 1.04 * 2 * Math.PI * Math.cos(Math.min(LAT_MAX, Math.max(LAT_MIN, lat)) * Math.PI / 180) / 512);
-const STAND_SVG = `<svg viewBox="-150 -150 300 345" aria-hidden="true"><defs>
-  <linearGradient id="stM" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--st1)"/><stop offset=".45" stop-color="var(--st2)"/><stop offset="1" stop-color="var(--st3)"/></linearGradient>
-  <linearGradient id="stF" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--st3)"/><stop offset=".35" stop-color="var(--st1)"/><stop offset=".6" stop-color="var(--st2)"/><stop offset="1" stop-color="var(--st3)"/></linearGradient>
-  <radialGradient id="stS" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#000" stop-opacity=".55"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>
-  <ellipse cx="0" cy="186" rx="86" ry="13" fill="url(#stS)"/>
-  <path d="M-7 112 C-7 128 -5 140 -9 152 L9 152 C5 140 7 128 7 112 Z" fill="url(#stF)"/>
-  <path d="M-12 150 h24 l3 6 h-30 Z" fill="url(#stF)"/>
-  <path d="M-30 156 h60 c4 0 7 2 9 5 l14 15 h-106 l14 -15 c2 -3 5 -5 9 -5 Z" fill="url(#stF)"/>
-  <rect x="-62" y="175" width="124" height="9" rx="3.5" fill="url(#stF)"/>
+// Halterung als SVG (Einheit: Globusradius = 100, Mittelpunkt 0,0): Halbmeridian (etwas mehr als ein Halbkreis) mit
+// Gradteilung, Achsstifte mit Muttern, geschwungener Tragarm, gedrechselter Fuß. Farben über CSS-Variablen (index.html)
+const STAND_SVG = (() => {
+  const RM = 107, A0 = -9, A1 = 189, rad = d => d * Math.PI / 180;
+  // Punkt auf dem Meridian im gedrehten System (Achse senkrecht), Winkel ab Nordpol im Uhrzeigersinn
+  const pt = (r, a) => [r * Math.sin(rad(a)), -r * Math.cos(rad(a))];
+  const arc = r => { const [x0, y0] = pt(r, A0), [x1, y1] = pt(r, A1); return `M${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 1 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`; };
+  let ticks = '';
+  for (let a = 0; a <= 180; a += 5) {
+    const l = a % 30 === 0 ? 3.6 : a % 10 === 0 ? 2.4 : 1.4, [x0, y0] = pt(RM - 3.4, a), [x1, y1] = pt(RM - 3.4 + l, a);
+    ticks += `M${x0.toFixed(2)} ${y0.toFixed(2)}L${x1.toFixed(2)} ${y1.toFixed(2)}`;
+  }
+  // Mitte des Meridians (Äquator) auf dem Bildschirm: dort sitzt der Tragarm
+  const t = rad(TILT), mx = (RM + 4) * Math.cos(t), my = (RM + 4) * Math.sin(t);
+  // Tragarm als Spirale außerhalb des Globus: von der Säule (unten, Radius 134) zur Meridianmitte (Radius 111)
+  const sp = (u, off) => { const r = 134 - 23 * u + off * (1 - .35 * u), f = rad(90 - (90 - TILT) * u); return [r * Math.cos(f), r * Math.sin(f)]; };
+  const line = off => Array.from({length: 25}, (_, i) => sp(i / 24, off).map(v => v.toFixed(1)).join(' '));
+  const outer = line(3.2), inner = line(-3.2).reverse();
+  const arm = `M${outer.join('L')}L${inner.join('L')}Z`, armHi = `M${line(1.4).join('L')}`;
+  return `<svg viewBox="-150 -150 300 350" aria-hidden="true"><defs>
+  <linearGradient id="stM" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--st1)"/><stop offset=".35" stop-color="var(--st2)"/><stop offset=".55" stop-color="var(--st1)"/><stop offset="1" stop-color="var(--st3)"/></linearGradient>
+  <linearGradient id="stH" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--st3)"/><stop offset=".3" stop-color="var(--st1)"/><stop offset=".5" stop-color="var(--st2)"/><stop offset="1" stop-color="var(--st3)"/></linearGradient>
+  <linearGradient id="stW" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--w3)"/><stop offset=".28" stop-color="var(--w1)"/><stop offset=".45" stop-color="var(--w2)"/><stop offset="1" stop-color="var(--w3)"/></linearGradient>
+  <linearGradient id="stT" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--w1)"/><stop offset="1" stop-color="var(--w2)"/></linearGradient>
+  <radialGradient id="stS" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#000" stop-opacity=".6"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+  <radialGradient id="stK" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="var(--st1)"/><stop offset=".55" stop-color="var(--st2)"/><stop offset="1" stop-color="var(--st3)"/></radialGradient></defs>
+  <ellipse cx="0" cy="191" rx="92" ry="12" fill="url(#stS)"/>
+  <!-- Fuß: runder, gedrechselter Sockel in leichter Draufsicht -->
+  <path d="M-66 176 v7 a66 10 0 0 0 132 0 v-7 Z" fill="url(#stW)"/>
+  <ellipse cx="0" cy="176" rx="66" ry="10" fill="url(#stT)"/>
+  <path d="M-52 168 v5 a52 7.5 0 0 0 104 0 v-5 Z" fill="url(#stW)"/>
+  <ellipse cx="0" cy="168" rx="52" ry="7.5" fill="url(#stT)"/>
+  <ellipse cx="0" cy="168" rx="52" ry="7.5" fill="none" stroke="var(--st4)" stroke-opacity=".25" stroke-width=".6"/>
+  <ellipse cx="0" cy="176" rx="64" ry="9.2" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width=".8"/>
+  <!-- gedrechselte Säule mit Ringen -->
+  <path d="M-15 168 c0-4 5-5 7-7 c-2-4-3-8-2-12 c1-4 3-6 3-9 c0-3-2-4-2-6 h18 c0 2-2 3-2 6 c0 3 2 5 3 9 c1 4 0 8-2 12 c2 2 7 3 7 7 Z" fill="url(#stH)"/>
+  <rect x="-9.5" y="132" width="19" height="3.4" rx="1.5" fill="url(#stH)"/>
+  <rect x="-11.5" y="158.5" width="23" height="3" rx="1.4" fill="url(#stH)"/>
+  <!-- Tragarm: schwungvoller Bogen vom Sockel zur Meridianmitte -->
+  <path d="${arm}" fill="url(#stH)"/>
+  <path d="${armHi}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width=".9"/>
+  <circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="5.6" fill="url(#stK)"/>
   <g transform="rotate(${TILT})">
-    <path d="M0 -121 V-101 M0 101 V121" stroke="url(#stF)" stroke-width="5" stroke-linecap="round"/>
-    <circle r="106" fill="none" stroke="url(#stM)" stroke-width="6.5"/>
-    <circle r="107.6" fill="none" stroke="var(--st4)" stroke-width="2.2" stroke-dasharray="0.45 5.1" opacity=".45"/>
-    <circle r="102.9" fill="none" stroke="var(--st4)" stroke-width=".6" opacity=".45"/>
-    <circle cy="-121" r="5.5" fill="url(#stM)"/><circle cy="121" r="5.5" fill="url(#stM)"/>
+    <!-- Achse mit Stiften und Muttern an den Polen -->
+    <path d="M0 -114 V-99 M0 99 V114" stroke="url(#stH)" stroke-width="3.2" stroke-linecap="round"/>
+    <!-- Halbmeridian: Messing-/Metallband mit Kanten, Glanzlinie und Gradteilung -->
+    <path d="${arc(RM)}" fill="none" stroke="var(--st3)" stroke-width="8.4" stroke-linecap="round"/>
+    <path d="${arc(RM)}" fill="none" stroke="url(#stM)" stroke-width="7" stroke-linecap="round"/>
+    <path d="${arc(RM + 2.2)}" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width=".8"/>
+    <path d="${ticks}" stroke="var(--st4)" stroke-opacity=".7" stroke-width=".55"/>
+    <path d="${arc(RM - 3.6)}" fill="none" stroke="var(--st4)" stroke-opacity=".5" stroke-width=".5"/>
+    <circle cy="-${RM}" r="5" fill="url(#stK)"/><circle cy="-${RM}" r="1.6" fill="var(--st4)" opacity=".6"/>
+    <circle cy="${RM}" r="5" fill="url(#stK)"/><circle cy="${RM}" r="1.6" fill="var(--st4)" opacity=".6"/>
   </g></svg>`;
+})();
 function initGlobe(active) {
   globe = new maplibregl.Map({container: 'globe', center: [10, 30], zoom: 1.4, bearing: -TILT, minZoom: -2, maxZoom: 5,
     // kippen nur begrenzt (Globus steckt in der Halterung), gilt für Ziehen und Kamerafahrten
