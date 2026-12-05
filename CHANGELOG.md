@@ -8,6 +8,9 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - Erst nach Leons Bestätigung wird `dev` in `main` übernommen, der Zusatz `-dev` entfernt und die Version als Tag `vX.Y.Z` markiert.
 - `main` ist die Version unter https://leonbaumgarten00.github.io/geo-quiz/.
 
+## 1.1.1 (in Arbeit auf dev)
+- Fehlerbehebung: Im Spiel ließ sich die Karte bei großen Ländern (USA, Kanada) nicht verschieben, nur zoomen, vor allem auf dem Handy. Ursache: Der erlaubte Kartenbereich endete genau an der Datumsgrenze (sperrt in MapLibre das Verschieben) und war auf schmalen/flachen Bildschirmen kleiner als die Ansicht. Der Bereich ist jetzt immer etwas größer als der Bildschirm und wird beim Drehen des Handys neu berechnet
+
 ## 1.1.0 (in Arbeit auf dev)
 - Handy-Layout überarbeitet (Desktop unverändert): keine überlappenden Kacheln mehr, Hoch- und Querformat getrennt angepasst
   - Hauptmenü: Länder-Kachel als ein-/ausklappbares Blatt am unteren Rand (quer: rechts), klappt beim Drehen des Globus ein und beim Wählen eines Landes auf; „Spiel starten“ bleibt immer sichtbar
