@@ -156,6 +156,11 @@ label.chk input:checked::after{transform:translateX(18px)}
 #globe{position:absolute;inset:0;isolation:isolate;background:radial-gradient(ellipse at 40% 55%,#0d1830 0%,#070b17 55%,#03050b 100%)}
 #globe::before{content:"";position:absolute;inset:0;z-index:-1;background:url(stars.svg) center/cover no-repeat;pointer-events:none}
 #globe .maplibregl-canvas{cursor:grab}
+/* Halterung des Tischglobus (SVG in app.js): hell Messing wie ein Atlas-Globus, dunkel kühles Metall */
+#stand{position:absolute;left:0;top:0;width:300px;height:345px;transform-origin:0 0;pointer-events:none;z-index:1;
+  --st1:#f3dc9f;--st2:#c3963f;--st3:#6e4c19;--st4:#3b2a0e;filter:drop-shadow(0 6px 14px #0008)}
+:root[data-theme=dark] #stand{--st1:#eef4fc;--st2:#8ea6c8;--st3:#34465f;--st4:#0c1524}
+#stand svg{width:100%;height:100%;display:block;overflow:visible}
 .htitle{position:absolute;left:0;right:calc(var(--cardw) + 24px);top:clamp(20px,4vh,40px);z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;text-align:center;padding:0 24px;
   --m-o:#15223a;--m-s:#eef3fa;--m-g:#eef3fa66;--acc:var(--space-acc)}
 .htitle>*{pointer-events:auto}
@@ -394,7 +399,7 @@ label.chk input:checked::after{transform:translateX(18px)}
   </form>
 </section>
 <script src="vendor/maplibre-gl.js"></script>
-<script src="i18n.js?v=1.4.0-dev"></script>
-<script src="app.js?v=1.4.0-dev"></script>
+<script src="i18n.js?v=1.5.0-dev"></script>
+<script src="app.js?v=1.5.0-dev"></script>
 </body>
 </html>
