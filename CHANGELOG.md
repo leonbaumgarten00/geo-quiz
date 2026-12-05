@@ -8,13 +8,13 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - Erst nach Leons Bestätigung wird `dev` in `main` übernommen, der Zusatz `-dev` entfernt und die Version als Tag `vX.Y.Z` markiert.
 - `main` ist die Version unter https://leonbaumgarten00.github.io/geo-quiz/.
 
-## 1.2.0 (in Arbeit auf dev)
+## 1.2.0 – 2026-12-05
 - Töne (Set „Tropfen“ aus der Sound-Vorschau): kurzer Klick bei Knöpfen, positiver Ton bei richtiger und tiefer Ton bei falscher Antwort, in beiden Spielmodi. Die Töne werden im Browser erzeugt (keine Audiodateien). In den Einstellungen mit „Töne abspielen“ abschaltbar, die Wahl wird gespeichert
 
-## 1.1.1 (in Arbeit auf dev)
+## 1.1.1 – 2026-12-05
 - Fehlerbehebung: Im Spiel ließ sich die Karte bei großen Ländern (USA, Kanada) nicht verschieben, nur zoomen, vor allem auf dem Handy. Ursache: Der erlaubte Kartenbereich endete genau an der Datumsgrenze (sperrt in MapLibre das Verschieben) und war auf schmalen/flachen Bildschirmen kleiner als die Ansicht. Der Bereich ist jetzt immer etwas größer als der Bildschirm und wird beim Drehen des Handys neu berechnet
 
-## 1.1.0 (in Arbeit auf dev)
+## 1.1.0 – 2026-12-05
 - Handy-Layout überarbeitet (Desktop unverändert): keine überlappenden Kacheln mehr, Hoch- und Querformat getrennt angepasst
   - Hauptmenü: Länder-Kachel als ein-/ausklappbares Blatt am unteren Rand (quer: rechts), klappt beim Drehen des Globus ein und beim Wählen eines Landes auf; „Spiel starten“ bleibt immer sichtbar
   - Beschreibung („Worum geht’s?“) und Globus-Legende ein-/ausklappbar, Länder-Chips als wischbare Zeile
