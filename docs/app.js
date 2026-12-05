@@ -29,19 +29,42 @@ const ROAD_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const atlasStyle = () => ({version: 8, sources: {}, layers: [{id: 'sea', type: 'background', paint: {'background-color': PAL[theme()].sea}}]});
 // Ebenen der Straßenkarte, die für das Quiz nichts bringen, aber Leistung kosten (Gebäude, POIs, Relief …)
 const DROP = /^(building|poi_|road_one_way|aeroway|airport|landuse_(pitch|track|cemetery|hospital|school)|park_outline|natural_earth|.*hatching|road_area_pattern|highway-name-(path|minor)|highway-shield-us|road_shield_us|water_name|tunnel_(path|service|minor))/;
-const APP_VERSION = '1.0.0';   // siehe CHANGELOG.md; Entwicklungsstände auf dev mit Zusatz „-dev“
+const APP_VERSION = '1.2.0';   // siehe CHANGELOG.md; Entwicklungsstände auf dev mit Zusatz „-dev“
 const V = APP_VERSION;             // Cache-Busting für Datendateien
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
-const OPTS = [['labels', 'optLabels'], ['merge', 'optMerge'], ['dots', 'optDots'], ['states', 'optStates'], ['grp', 'optGrp'], ['hard', 'optHard']];
+const OPTS = [['labels', 'optLabels'], ['merge', 'optMerge'], ['dots', 'optDots'], ['states', 'optStates'], ['grp', 'optGrp'], ['hard', 'optHard'], ['sound', 'optSound']];
 
 let countries = [], catalog = [], ds = null, dsMeta = null, map = null, ready = false, styleReady = false, country = null;
 let regions = [], byId = new Map(), members = new Map(), canon = new Map(), rawById = new Map();
 const g = {mode: 'idle', scope: [], scopeSet: new Set(), queue: [], cur: null, tries: 0, clicks: 0,
            res: {}, t0: 0, elapsed: 0, timer: 0, key: '', hint: null, lastMiss: [], ask: null, result: null};
 const state = new Map();   // Roh-ID -> Status (todo/off/ok1…/fail)
+// Handy-Layout (wie die Media Queries in index.html): Kacheln lassen sich dort ein- und ausklappen
+const MOB = matchMedia('(max-width:760px),(max-height:500px) and (hover:none)');
+const SHEET = matchMedia('(max-width:760px) and (min-height:501px)');   // Länder-Kachel als Blatt unten
+let padGlobe = () => {};
+
+// ---------- Töne (Set „Tropfen“, live per Web Audio erzeugt; Stummschalter in den Einstellungen) ----------
+const SFX = (() => {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  let ctx = null, out = null;
+  function tone(f, f2, t, d, gain) {
+    if (!AC || !$('optSound').checked) return;
+    if (!ctx) { ctx = new AC(); out = ctx.createGain(); out.gain.value = .7; out.connect(ctx.destination); }
+    if (ctx.state === 'suspended') ctx.resume();
+    const now = ctx.currentTime + t, o = ctx.createOscillator(), v = ctx.createGain();
+    o.frequency.setValueAtTime(f, now); o.frequency.exponentialRampToValueAtTime(f2, now + d);
+    v.gain.setValueAtTime(0, now); v.gain.linearRampToValueAtTime(gain, now + .005); v.gain.exponentialRampToValueAtTime(.0001, now + d);
+    o.connect(v).connect(out); o.start(now); o.stop(now + d + .05);
+  }
+  return {
+    click: () => tone(500, 1300, 0, .05, .2),
+    ok: () => { tone(600, 1500, 0, .09, .22); tone(900, 2200, .1, .12, .22); },
+    bad: () => tone(420, 140, 0, .28, .3)};
+})();
 
 // ---------- Start ----------
 async function init() {
@@ -98,7 +121,7 @@ const countryName = p => (lang() === 'en' && p.name_en) || p.name;
 // Nicht spielbares Land: in der Kachel nur zeigen, dass es noch fehlt und ob es in GeoGuessr vorkommt
 function showInfo(p) {
   infoId = p; country = null; glowOn(null);
-  $('pick').hidden = true; $('info').hidden = false;
+  $('pick').hidden = true; $('info').hidden = false; foldSheet(false);
   renderInfo();
 }
 function renderInfo() {
@@ -141,10 +164,18 @@ function initGlobe(active) {
   // Platz für Überschrift (oben) und schwebende Länder-Kachel (rechts, nur auf breiten Bildschirmen) lassen
   const pad = () => {
     const h = document.querySelector('.htitle').offsetHeight, card = document.querySelector('.hcard');
+    // Handy hochkant: Kachel liegt als Blatt unten, der Globus bleibt darüber frei
+    if (SHEET.matches) { const ht = document.querySelector('.htitle'); if (h) globe.setPadding({top: ht.offsetTop + h, left: 0, right: 0, bottom: Math.min(card.offsetHeight, innerHeight / 2)}); return; }
     const right = getComputedStyle(card).position === 'absolute' ? card.offsetWidth + 24 : 0;
     if (h) globe.setPadding({top: h, left: 0, right, bottom: 0});
   };
-  pad(); addEventListener('resize', pad);
+  pad(); addEventListener('resize', pad); padGlobe = pad;
+  // Auf dem Handy ändern ein-/ausklappbare Kacheln ihre Größe: Abstand dann neu berechnen
+  const ro = new ResizeObserver(() => { if (MOB.matches) pad(); });
+  ro.observe(document.querySelector('.htitle')); ro.observe(document.querySelector('.hcard'));
+  // Globus drehen klappt die Länder-Kachel auf dem Handy ein, damit man mehr sieht
+  globe.on('dragstart', () => { if (MOB.matches) foldSheet(true); });
+  compactAttrib(globe);
   // Leuchten pulsieren lassen und langsam drehen, bis jemand den Globus anfasst
   let ph = 0;
   const loop = () => {
@@ -198,7 +229,7 @@ async function selectCountry(id, fly, dsId) {
   country = id; infoId = null; $('info').hidden = true; glowOn(id);
   renderCountry();
   if (dsId) $('selDs').value = dsId;
-  $('pick').hidden = false;
+  $('pick').hidden = false; foldSheet(false);
   await loadDs($('selDs').value);
   if (fly) { spin = false; const b = ds.bounds; globe.flyTo({center: [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], zoom: gz(1.6), duration: 1600}); }
 }
@@ -237,6 +268,28 @@ function ensureMap() {
   map.on('mouseout', () => { $('tip').style.display = 'none'; });
   map.on('zoomend', updateDots);
   map.on('move', placeType);
+  map.on('resize', limitBounds);
+  compactAttrib(map);
+}
+// Handy: Quellenangabe der Karte zunächst eingeklappt (Tippen auf „i“ zeigt sie)
+function compactAttrib(m) {
+  if (!MOB.matches) return;
+  const fold = () => { const a = m.getContainer().querySelector('.maplibregl-ctrl-attrib'); if (a) a.classList.remove('maplibregl-compact-show'); };
+  m.once('load', fold); m.once('idle', fold);
+}
+// Ein-/Ausklappen: Länder-Kachel (Hauptmenü)
+function foldSheet(fold) {
+  const c = document.querySelector('.hcard'), b = $('bSheet');
+  c.classList.toggle('collapsed', fold);
+  b.setAttribute('aria-expanded', String(!fold)); b.dataset.i18nAria = b.dataset.i18nTitle = fold ? 'unfold' : 'fold';
+  b.setAttribute('aria-label', t(b.dataset.i18nAria)); b.title = t(b.dataset.i18nAria);
+}
+// Ein-/Ausklappen: Ergebnis-Kachel
+function foldResult(fold) {
+  const b = $('bResTog');
+  $('result').classList.toggle('min', fold);
+  b.setAttribute('aria-expanded', String(!fold)); b.dataset.i18nAria = b.dataset.i18nTitle = fold ? 'unfold' : 'fold';
+  b.setAttribute('aria-label', t(b.dataset.i18nAria)); b.title = t(b.dataset.i18nAria);
 }
 
 // ---------- Kartenebenen ----------
@@ -252,11 +305,33 @@ function onStyle() {
         map.setLayoutProperty(l.id, 'text-field', ['coalesce', ['get', 'name:de'], ['get', 'name']]);
     }
   }
-  // Kachelbereich auf das Land plus Rand begrenzen: weniger Kacheln laden
-  const b = ds.bounds, px = (b[2] - b[0]) * 1.4 + 4, py = (b[3] - b[1]) * 0.6 + 2;
-  const cl = (v, m) => Math.max(-m, Math.min(m, v));   // große Länder (USA, Kanada): nicht über Pol und Datumsgrenze hinaus
-  map.setMaxBounds([[cl(b[0] - px, 180), cl(b[1] - py, 85)], [cl(b[2] + px, 180), cl(b[3] + py, 85)]]);
+  limitBounds();
   addLayers();
+}
+// Kachelbereich auf das Land plus Rand begrenzen: weniger Kacheln laden (neu bei Größenänderung, z. B. Handy drehen)
+function limitBounds() {
+  if (!map || !ds) return;
+  const b = ds.bounds, px = (b[2] - b[0]) * 1.4 + 4, py = (b[3] - b[1]) * 0.6 + 2;
+  let w = b[0] - px, so = b[1] - py, e = b[2] + px, n = b[3] + py;
+  // Der erlaubte Bereich muss größer sein als der Bildschirm beim Blick aufs ganze Land, sonst lässt sich die Karte
+  // nicht verschieben (große Länder wie USA und Kanada, Handy im Hoch- oder Querformat). Mindestens 1,1 Bildschirme.
+  const cam = map.cameraForBounds([[b[0], b[1]], [b[2], b[3]]], {padding: mapPadding()}), cv = map.getContainer();
+  if (cam) {
+    const ws = 512 * 2 ** cam.zoom, dx = cv.clientWidth / ws * 360 * 0.55, dy = cv.clientHeight / ws * 0.55;
+    const Y = lat => (1 - Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) / Math.PI) / 2;
+    const lat = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180 / Math.PI;
+    const cx = (b[0] + b[2]) / 2, cy = (Y(b[1]) + Y(b[3])) / 2;
+    // Reicht der Platz auf einer Seite nicht (Datumsgrenze, Pol), den Rest auf der anderen Seite anhängen
+    let lo = cx - dx, hi = cx + dx;
+    if (lo < -179.9) hi += -179.9 - lo; if (hi > 179.9) lo -= hi - 179.9;
+    let ys = cy + dy, yn = cy - dy;
+    const yMax = Y(-85), yMin = Y(85);
+    if (yn < yMin) ys += yMin - yn; if (ys > yMax) yn -= ys - yMax;
+    w = Math.min(w, lo); e = Math.max(e, hi); so = Math.min(so, lat(Math.min(ys, yMax))); n = Math.max(n, lat(Math.max(yn, yMin)));
+  }
+  const cl = (v, m) => Math.max(-m, Math.min(m, v));   // nicht über Pol und Datumsgrenze hinaus
+  // Längengrad knapp unter 180: genau ±180 sperrt in MapLibre das seitliche Verschieben (USA, Kanada)
+  map.setMaxBounds([[cl(w, 179.9), cl(so, 85)], [cl(e, 179.9), cl(n, 85)]]);
 }
 function addLayers() {
   if (!ds || !styleReady || map.getSource('kreise')) { if (map.getSource('kreise')) applyOptions(); return; }
@@ -456,10 +531,10 @@ function submitType(e) {
     const cls = ['ok1', 'ok2', 'ok3'][g.tries] || 'fail';
     g.res[id] = cls; setFlag(id, 'cur', false); setCls(id, cls);
     if (g.hard) setTimeout(() => { if (hidden()) setCls(id, 'todo'); }, 700);
-    toast(t('correct', {name: r.name}), true);
+    SFX.ok(); toast(t('correct', {name: r.name}), true);
     next();
   } else {
-    g.tries++; g.triesBy[id] = g.tries;
+    g.tries++; g.triesBy[id] = g.tries; SFX.bad();
     const tb = $('typeBox'); tb.classList.remove('shake'); void tb.offsetWidth; tb.classList.add('shake');
     $('typeIn').select();
     if (g.tries >= 3) {   // nach drei Fehlversuchen: Lösung zeigen, weiter zur nächsten Region
@@ -476,11 +551,11 @@ function answer(id) {
   g.clicks++;
   if (id === g.cur) {
     const cls = ['ok1', 'ok2', 'ok3'][g.tries] || 'fail';
-    stopHint(); g.res[id] = cls; setCls(id, cls);
+    stopHint(); g.res[id] = cls; setCls(id, cls); SFX.ok();
     if (g.hard) setTimeout(() => { if (hidden()) setCls(id, 'todo'); }, 700);   // nur kurz aufleuchten
     next();
   } else {
-    g.tries++; g.triesBy[g.cur] = g.tries;
+    g.tries++; g.triesBy[g.cur] = g.tries; SFX.bad();
     setFlag(id, 'wrong', true); setTimeout(() => setFlag(id, 'wrong', false), 650);
     toast(t('wrong', {name: byId.get(id).name}));
     if (g.tries >= 3 && !g.hint) startHint(g.cur);
@@ -525,7 +600,7 @@ function finish() {
   g.lastMiss = miss;
   g.result = {score, miss, best};
   renderResult();
-  $('result').hidden = false;
+  foldResult(false); $('result').hidden = false;
 }
 
 // ---------- Anzeige ----------
@@ -608,6 +683,18 @@ for (const b of document.querySelectorAll('[data-lang-toggle]')) b.onclick = () 
 };
 $('bAgain').onclick = () => start();
 $('bMiss').onclick = () => start(g.lastMiss);
+// Handy: Kacheln und Menüs ein- und ausklappen
+$('bSheet').onclick = () => foldSheet(!document.querySelector('.hcard').classList.contains('collapsed'));
+$('bResTog').onclick = () => foldResult(!$('result').classList.contains('min'));
+$('bIntro').onclick = () => { const h = document.querySelector('.htitle'), open = h.classList.toggle('open'); $('bIntro').setAttribute('aria-expanded', String(open)); if (open && SHEET.matches) foldSheet(true); };
+$('bLeg').onclick = () => $('bLeg').setAttribute('aria-expanded', String($('legend').classList.toggle('open')));
+$('bMore').onclick = () => $('bMore').setAttribute('aria-expanded', String($('btns').classList.toggle('open')));
+document.addEventListener('pointerdown', e => {   // Tippen daneben schließt offene Menüs
+  if (!e.target.closest('#btns')) { $('btns').classList.remove('open'); $('bMore').setAttribute('aria-expanded', 'false'); }
+  if (!e.target.closest('#bLeg, #legend')) { $('legend').classList.remove('open'); $('bLeg').setAttribute('aria-expanded', 'false'); }
+});
+// Kurzer Klick-Ton für Knöpfe (nicht für „Antwort prüfen“, das hat seinen eigenen Ton)
+document.addEventListener('click', e => { if (e.target.tagName === 'INPUT') return; const b = e.target.closest('button, .seg label, .chip'); if (b && !b.closest('#typeBox')) SFX.click(); }, true);
 $('bLook').onclick = () => { $('result').hidden = true; setAsk('askLook'); };
 addEventListener('keydown', e => {
   if (e.key === 'Escape') $('settings').hidden = true;
