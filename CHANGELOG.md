@@ -8,6 +8,9 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - Erst nach Leons Bestätigung wird `dev` in `main` übernommen, der Zusatz `-dev` entfernt und die Version als Tag `vX.Y.Z` markiert.
 - `main` ist die Version unter https://leonbaumgarten00.github.io/geo-quiz/.
 
+## 1.3.0 (in Arbeit auf dev)
+- Globus im Hauptmenü detaillierter (Variante A aus der Globus-Vorschau): Gebirge plastisch schattiert, im Meer helle Schelfmeere und dunklere Tiefsee. Farben, Legende und Sternenhimmel bleiben wie bisher. Höhendaten: Mapzen Terrain (AWS Open Data), als Kacheln in `docs/globe/` (erzeugt mit `scripts/build_globe_tiles.py`)
+
 ## 1.2.0 (in Arbeit auf dev)
 - Töne (Set „Tropfen“ aus der Sound-Vorschau): kurzer Klick bei Knöpfen, positiver Ton bei richtiger und tiefer Ton bei falscher Antwort, in beiden Spielmodi. Die Töne werden im Browser erzeugt (keine Audiodateien). In den Einstellungen mit „Töne abspielen“ abschaltbar, die Wahl wird gespeichert
 
