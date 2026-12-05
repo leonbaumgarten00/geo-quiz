@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sound-Vorschau · Geo-Quiz</title>
+<link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f1ea;--panel:#fff;--raised:#ece7dc;--line:#ddd6c8;--muted:#5a666b;--ink:#18262c;
+  --acc:#0e7c86;--acc-h:#0b6a73;--on-acc:#fff;--acc-soft:#0e7c861a;--fail:#d2453f;--ok:#2fae82;--shadow:0 10px 30px #18262c1f}
+@media (prefers-color-scheme:dark){:root{--bg:#0c1524;--panel:#15223a;--raised:#1c2b47;--line:#2a3b5c;--muted:#9aabc8;--ink:#eef3fa;
+  --acc:#6cc4ff;--acc-h:#94d4ff;--on-acc:#06223a;--acc-soft:#6cc4ff1f;--fail:#e04f4f;--ok:#3ccb9a;--shadow:0 12px 32px #0008}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;margin:0}
+main{max-width:980px;margin:0 auto;padding:32px 20px 60px}
+header p{color:var(--muted);max-width:640px}
+.bar{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin:18px 0 26px;padding:12px 16px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.bar label{display:flex;align-items:center;gap:10px;color:var(--muted)}
+input[type=range]{accent-color:var(--acc);width:160px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:12px}
+.card h2{font-size:20px;display:flex;align-items:center;gap:10px}
+.num{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--acc-soft);color:var(--acc);font-size:15px}
+.card p{margin:0;color:var(--muted);font-size:14px}
+.btns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+button{font:inherit;font-weight:600;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--ink);padding:10px 8px;transition:transform .08s,background .15s}
+button:active{transform:scale(.96)}
+button.ok{border-color:var(--ok);color:var(--ok)}
+button.bad{border-color:var(--fail);color:var(--fail)}
+button.all{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
+button.all:hover{background:var(--acc-h)}
+.demo{margin-top:30px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+.demo h2{font-size:18px;margin-bottom:6px}
+.demo p{color:var(--muted);margin:0 0 12px;font-size:14px}
+.demo .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+select{font:inherit;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--ink)}
+.flash-ok{animation:fo .5s}.flash-bad{animation:fb .5s}
+@keyframes fo{0%{background:var(--ok);color:#fff}}@keyframes fb{0%{background:var(--fail);color:#fff}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Sound-Vorschläge</h1>
+  <p>Fünf Sound-Sets zum Anhören, jeweils mit Klick, richtiger und falscher Antwort. Alle Töne werden live im Browser erzeugt (Web Audio), es gibt keine Audiodateien. Auf dem Handy bitte den Lautlos-Schalter ausschalten.</p>
+</header>
+
+<div class="bar">
+  <label>Lautstärke <input type="range" id="vol" min="0" max="100" value="70"></label>
+</div>
+
+<div class="grid" id="grid"></div>
+
+<section class="demo">
+  <h2>Probe-Runde</h2>
+  <p>Wähle ein Set und klick dich durch wie im Spiel: jeder Knopf macht den Klick-Sound, die Antwort danach ist zufällig richtig oder falsch.</p>
+  <div class="row">
+    <select id="demoSet"></select>
+    <button id="d1">Frankreich</button><button id="d2">Spanien</button><button id="d3">Italien</button><button id="d4">Portugal</button>
+  </div>
+</section>
+</main>
+
+<script>
+const AC = window.AudioContext || window.webkitAudioContext;
+let ctx, master;
+function audio(){
+  if(!ctx){
+    ctx = new AC();
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -14; comp.ratio.value = 4;
+    master = ctx.createGain();
+    master.gain.value = vol.value/100;
+    master.connect(comp).connect(ctx.destination);
+  }
+  if(ctx.state === 'suspended') ctx.resume();
+  return ctx;
+}
+vol.oninput = () => { if(master) master.gain.value = vol.value/100; };
+
+// Einfacher Ton mit Hüllkurve, optional mit Tonhöhen-Gleiten und Filter
+function tone({f, f2, t=0, d=.2, type='sine', g=.3, a=.005, lp}){
+  const c = audio(), now = c.currentTime + t;
+  const o = c.createOscillator(), v = c.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, now);
+  if(f2) o.frequency.exponentialRampToValueAtTime(f2, now + d);
+  v.gain.setValueAtTime(0, now);
+  v.gain.linearRampToValueAtTime(g, now + a);
+  v.gain.exponentialRampToValueAtTime(.0001, now + d);
+  let n = o;
+  if(lp){ const fl = c.createBiquadFilter(); fl.type='lowpass'; fl.frequency.value = lp; o.connect(fl); n = fl; }
+  n.connect(v).connect(master);
+  o.start(now); o.stop(now + d + .05);
+}
+// Kurzes gefiltertes Rauschen (für Klicks)
+function noise({t=0, d=.03, g=.3, f=3000, q=1.5, type='bandpass'}){
+  const c = audio(), now = c.currentTime + t;
+  const buf = c.createBuffer(1, Math.ceil(c.sampleRate*d), c.sampleRate);
+  const ch = buf.getChannelData(0);
+  for(let i=0;i<ch.length;i++) ch[i] = (Math.random()*2-1) * (1 - i/ch.length)**3;
+  const s = c.createBufferSource(); s.buffer = buf;
+  const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+  const v = c.createGain(); v.gain.value = g;
+  s.connect(fl).connect(v).connect(master); s.start(now);
+}
+// FM-Glocke
+function bell({f, t=0, d=1.2, g=.25, ratio=3.5, index=2}){
+  const c = audio(), now = c.currentTime + t;
+  const car = c.createOscillator(), mod = c.createOscillator(), mg = c.createGain(), v = c.createGain();
+  car.frequency.value = f; mod.frequency.value = f*ratio;
+  mg.gain.setValueAtTime(f*index, now); mg.gain.exponentialRampToValueAtTime(f*.05, now + d);
+  mod.connect(mg).connect(car.frequency);
+  v.gain.setValueAtTime(0, now); v.gain.linearRampToValueAtTime(g, now + .004);
+  v.gain.exponentialRampToValueAtTime(.0001, now + d);
+  car.connect(v).connect(master);
+  car.start(now); mod.start(now); car.stop(now + d + .05); mod.stop(now + d + .05);
+}
+// Marimba: Grundton + schnell abklingender Oberton
+function marimba(f, t=0, g=.3, d=.5){
+  tone({f, t, d, g, a:.003});
+  tone({f:f*4, t, d:d*.25, g:g*.35, a:.002});
+  tone({f:f*10, t, d:.04, g:g*.12, a:.001});
+}
+const N = n => 440 * 2 ** ((n - 69) / 12); // MIDI-Nummer → Hz
+
+const SETS = [
+  { name:'Sanft', desc:'Weiche Sinustöne. Unaufdringlich, gut für lange Lernrunden.',
+    click(){ tone({f:900, f2:520, d:.06, g:.22}); },
+    ok(){ tone({f:N(84), d:.35, g:.22}); tone({f:N(88), t:.09, d:.5, g:.22}); },
+    bad(){ tone({f:N(64), d:.25, g:.22, type:'triangle', lp:1200}); tone({f:N(60), t:.12, d:.4, g:.22, type:'triangle', lp:1000}); } },
+
+  { name:'Marimba', desc:'Holziger, warmer Klang. Freundlich und etwas verspielt.',
+    click(){ noise({d:.025, g:.35, f:2200, q:2}); tone({f:1400, d:.03, g:.08}); },
+    ok(){ marimba(N(79)); marimba(N(84), .08); marimba(N(88), .16, .3, .7); },
+    bad(){ marimba(N(52), 0, .4, .4); marimba(N(51), .13, .4, .55); } },
+
+  { name:'Retro 8-Bit', desc:'Spielkonsolen-Gefühl. Am deutlichsten, aber auch am lautesten.',
+    click(){ tone({f:1800, d:.035, g:.08, type:'square', a:.001}); },
+    ok(){ [72,76,79,84].forEach((n,i)=>tone({f:N(n), t:i*.06, d:i==3?.25:.08, g:.09, type:'square', a:.001})); },
+    bad(){ tone({f:320, f2:110, d:.38, g:.11, type:'square', a:.002, lp:1800}); } },
+
+  { name:'Kristall', desc:'Glockenartig und hell. Edel, mit kurzem Nachklang.',
+    click(){ bell({f:2400, d:.12, g:.08, ratio:1.5, index:.6}); },
+    ok(){ bell({f:N(84), d:1.1, g:.16, ratio:3.5, index:1.2}); bell({f:N(91), t:.07, d:1.2, g:.13, ratio:3.5, index:1.2}); },
+    bad(){ bell({f:N(50), d:.7, g:.28, ratio:1.41, index:2.5}); } },
+
+  { name:'Tropfen', desc:'Blubbernde Wassertropfen. Modern und minimalistisch.',
+    click(){ tone({f:500, f2:1300, d:.05, g:.2}); },
+    ok(){ tone({f:600, f2:1500, d:.09, g:.22}); tone({f:900, f2:2200, t:.1, d:.12, g:.22}); },
+    bad(){ tone({f:420, f2:140, d:.28, g:.3}); } },
+];
+
+const grid = document.getElementById('grid'), demoSet = document.getElementById('demoSet');
+SETS.forEach((s, i) => {
+  const el = document.createElement('div'); el.className = 'card';
+  el.innerHTML = `<h2><span class="num">${i+1}</span>${s.name}</h2><p>${s.desc}</p>
+    <div class="btns"><button data-k="click">Klick</button><button class="ok" data-k="ok">Richtig</button><button class="bad" data-k="bad">Falsch</button></div>
+    <button class="all">Alle nacheinander ▶</button>`;
+  el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => s[b.dataset.k]());
+  el.querySelector('.all').onclick = () => { s.click(); setTimeout(()=>s.ok(), 600); setTimeout(()=>s.click(), 1700); setTimeout(()=>s.bad(), 2300); };
+  grid.append(el);
+  demoSet.append(new Option(`${i+1} · ${s.name}`, i));
+});
+['d1','d2','d3','d4'].forEach(id => {
+  const b = document.getElementById(id);
+  b.onclick = () => {
+    const s = SETS[demoSet.value]; s.click();
+    const good = Math.random() < .5;
+    setTimeout(() => { s[good?'ok':'bad'](); b.classList.remove('flash-ok','flash-bad'); void b.offsetWidth; b.classList.add(good?'flash-ok':'flash-bad'); }, 140);
+  };
+});
+</script>
+</body>
+</html>
