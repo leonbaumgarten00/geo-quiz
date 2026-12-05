@@ -42,6 +42,10 @@ let regions = [], byId = new Map(), members = new Map(), canon = new Map(), rawB
 const g = {mode: 'idle', scope: [], scopeSet: new Set(), queue: [], cur: null, tries: 0, clicks: 0,
            res: {}, t0: 0, elapsed: 0, timer: 0, key: '', hint: null, lastMiss: [], ask: null, result: null};
 const state = new Map();   // Roh-ID -> Status (todo/off/ok1…/fail)
+// Handy-Layout (wie die Media Queries in index.html): Kacheln lassen sich dort ein- und ausklappen
+const MOB = matchMedia('(max-width:760px),(max-height:500px) and (hover:none)');
+const SHEET = matchMedia('(max-width:760px) and (min-height:501px)');   // Länder-Kachel als Blatt unten
+let padGlobe = () => {};
 
 // ---------- Start ----------
 async function init() {
@@ -98,7 +102,7 @@ const countryName = p => (lang() === 'en' && p.name_en) || p.name;
 // Nicht spielbares Land: in der Kachel nur zeigen, dass es noch fehlt und ob es in GeoGuessr vorkommt
 function showInfo(p) {
   infoId = p; country = null; glowOn(null);
-  $('pick').hidden = true; $('info').hidden = false;
+  $('pick').hidden = true; $('info').hidden = false; foldSheet(false);
   renderInfo();
 }
 function renderInfo() {
@@ -141,10 +145,18 @@ function initGlobe(active) {
   // Platz für Überschrift (oben) und schwebende Länder-Kachel (rechts, nur auf breiten Bildschirmen) lassen
   const pad = () => {
     const h = document.querySelector('.htitle').offsetHeight, card = document.querySelector('.hcard');
+    // Handy hochkant: Kachel liegt als Blatt unten, der Globus bleibt darüber frei
+    if (SHEET.matches) { const ht = document.querySelector('.htitle'); if (h) globe.setPadding({top: ht.offsetTop + h, left: 0, right: 0, bottom: Math.min(card.offsetHeight, innerHeight / 2)}); return; }
     const right = getComputedStyle(card).position === 'absolute' ? card.offsetWidth + 24 : 0;
     if (h) globe.setPadding({top: h, left: 0, right, bottom: 0});
   };
-  pad(); addEventListener('resize', pad);
+  pad(); addEventListener('resize', pad); padGlobe = pad;
+  // Auf dem Handy ändern ein-/ausklappbare Kacheln ihre Größe: Abstand dann neu berechnen
+  const ro = new ResizeObserver(() => { if (MOB.matches) pad(); });
+  ro.observe(document.querySelector('.htitle')); ro.observe(document.querySelector('.hcard'));
+  // Globus drehen klappt die Länder-Kachel auf dem Handy ein, damit man mehr sieht
+  globe.on('dragstart', () => { if (MOB.matches) foldSheet(true); });
+  compactAttrib(globe);
   // Leuchten pulsieren lassen und langsam drehen, bis jemand den Globus anfasst
   let ph = 0;
   const loop = () => {
@@ -198,7 +210,7 @@ async function selectCountry(id, fly, dsId) {
   country = id; infoId = null; $('info').hidden = true; glowOn(id);
   renderCountry();
   if (dsId) $('selDs').value = dsId;
-  $('pick').hidden = false;
+  $('pick').hidden = false; foldSheet(false);
   await loadDs($('selDs').value);
   if (fly) { spin = false; const b = ds.bounds; globe.flyTo({center: [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], zoom: gz(1.6), duration: 1600}); }
 }
@@ -237,6 +249,27 @@ function ensureMap() {
   map.on('mouseout', () => { $('tip').style.display = 'none'; });
   map.on('zoomend', updateDots);
   map.on('move', placeType);
+  compactAttrib(map);
+}
+// Handy: Quellenangabe der Karte zunächst eingeklappt (Tippen auf „i“ zeigt sie)
+function compactAttrib(m) {
+  if (!MOB.matches) return;
+  const fold = () => { const a = m.getContainer().querySelector('.maplibregl-ctrl-attrib'); if (a) a.classList.remove('maplibregl-compact-show'); };
+  m.once('load', fold); m.once('idle', fold);
+}
+// Ein-/Ausklappen: Länder-Kachel (Hauptmenü)
+function foldSheet(fold) {
+  const c = document.querySelector('.hcard'), b = $('bSheet');
+  c.classList.toggle('collapsed', fold);
+  b.setAttribute('aria-expanded', String(!fold)); b.dataset.i18nAria = b.dataset.i18nTitle = fold ? 'unfold' : 'fold';
+  b.setAttribute('aria-label', t(b.dataset.i18nAria)); b.title = t(b.dataset.i18nAria);
+}
+// Ein-/Ausklappen: Ergebnis-Kachel
+function foldResult(fold) {
+  const b = $('bResTog');
+  $('result').classList.toggle('min', fold);
+  b.setAttribute('aria-expanded', String(!fold)); b.dataset.i18nAria = b.dataset.i18nTitle = fold ? 'unfold' : 'fold';
+  b.setAttribute('aria-label', t(b.dataset.i18nAria)); b.title = t(b.dataset.i18nAria);
 }
 
 // ---------- Kartenebenen ----------
@@ -525,7 +558,7 @@ function finish() {
   g.lastMiss = miss;
   g.result = {score, miss, best};
   renderResult();
-  $('result').hidden = false;
+  foldResult(false); $('result').hidden = false;
 }
 
 // ---------- Anzeige ----------
@@ -608,6 +641,16 @@ for (const b of document.querySelectorAll('[data-lang-toggle]')) b.onclick = () 
 };
 $('bAgain').onclick = () => start();
 $('bMiss').onclick = () => start(g.lastMiss);
+// Handy: Kacheln und Menüs ein- und ausklappen
+$('bSheet').onclick = () => foldSheet(!document.querySelector('.hcard').classList.contains('collapsed'));
+$('bResTog').onclick = () => foldResult(!$('result').classList.contains('min'));
+$('bIntro').onclick = () => { const h = document.querySelector('.htitle'), open = h.classList.toggle('open'); $('bIntro').setAttribute('aria-expanded', String(open)); if (open && SHEET.matches) foldSheet(true); };
+$('bLeg').onclick = () => $('bLeg').setAttribute('aria-expanded', String($('legend').classList.toggle('open')));
+$('bMore').onclick = () => $('bMore').setAttribute('aria-expanded', String($('btns').classList.toggle('open')));
+document.addEventListener('pointerdown', e => {   // Tippen daneben schließt offene Menüs
+  if (!e.target.closest('#btns')) { $('btns').classList.remove('open'); $('bMore').setAttribute('aria-expanded', 'false'); }
+  if (!e.target.closest('#bLeg, #legend')) { $('legend').classList.remove('open'); $('bLeg').setAttribute('aria-expanded', 'false'); }
+});
 $('bLook').onclick = () => { $('result').hidden = true; setAsk('askLook'); };
 addEventListener('keydown', e => {
   if (e.key === 'Escape') $('settings').hidden = true;

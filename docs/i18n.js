@@ -36,7 +36,7 @@ window.I18N = {
     newBest: 'Neuer Bestwert!', firstRun: 'Erster Durchgang gespeichert.', bestWas: 'Bestwert: {s} % in {t}',
     bestHere: 'Dein Bestwert hier: {s} % in {t}',
     infoAvail: 'Dieses Land ist im Quiz noch nicht verfügbar.', infoGeoYes: 'Kommt in GeoGuessr vor: Es gibt offizielle Street-View-Abdeckung.', infoGeoNo: 'Kommt in GeoGuessr nicht vor: Es gibt keine offizielle Street-View-Abdeckung.',
-    legActive: 'Im Quiz spielbar', legGeo: 'Kommt in GeoGuessr vor', legOff: 'Nicht in GeoGuessr', legAria: 'Legende zum Globus', special: 'Spezialebene: geht über die üblichen Verwaltungsgebiete hinaus.', version: 'Version {v}'
+    legActive: 'Im Quiz spielbar', legGeo: 'Kommt in GeoGuessr vor', legOff: 'Nicht in GeoGuessr', legAria: 'Legende zum Globus', legTog: 'Legende', introTog: 'Worum geht’s?', more: 'Weitere Knöpfe', fold: 'Einklappen', unfold: 'Ausklappen', special: 'Spezialebene: geht über die üblichen Verwaltungsgebiete hinaus.', version: 'Version {v}'
   },
   en: {
     pageTitle: 'geoquiz: learn geography for GeoGuessr',
@@ -72,6 +72,6 @@ window.I18N = {
     newBest: 'New personal best!', firstRun: 'First round saved.', bestWas: 'Personal best: {s} % in {t}',
     bestHere: 'Your best here: {s} % in {t}',
     infoAvail: 'This country is not available in the quiz yet.', infoGeoYes: 'Appears in GeoGuessr: there is official Street View coverage.', infoGeoNo: 'Does not appear in GeoGuessr: there is no official Street View coverage.',
-    legActive: 'Playable in the quiz', legGeo: 'Appears in GeoGuessr', legOff: 'Not in GeoGuessr', legAria: 'Globe legend', special: 'Special level: goes beyond the usual administrative areas.', version: 'Version {v}'
+    legActive: 'Playable in the quiz', legGeo: 'Appears in GeoGuessr', legOff: 'Not in GeoGuessr', legAria: 'Globe legend', legTog: 'Legend', introTog: 'What is this?', more: 'More buttons', fold: 'Collapse', unfold: 'Expand', special: 'Special level: goes beyond the usual administrative areas.', version: 'Version {v}'
   }
 };
