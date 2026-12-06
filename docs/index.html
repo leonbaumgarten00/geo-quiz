@@ -97,6 +97,7 @@ label.chk input{appearance:none;-webkit-appearance:none;margin:0;width:46px;heig
 label.chk input::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:11px;background:var(--panel);transition:transform .15s}
 label.chk input:checked{background:var(--acc)}
 label.chk input:checked::after{transform:translateX(18px)}
+label.chk:has(input:disabled){opacity:.45;cursor:default}label.chk input:disabled{cursor:default}
 .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
 .best{font-size:14px;color:var(--muted);margin:8px 0 0}
 
@@ -465,6 +466,7 @@ label.chk input:checked::after{transform:translateX(18px)}
     <label class="field"><span data-i18n="mapStyle">Kartenstil</span><select id="optStyle"><option value="road" data-i18n="road">Straßenkarte (mit Orten und Straßen)</option><option value="atlas" data-i18n="atlas">Leere Karte (nur Grenzen)</option></select></label>
     <label class="chk"><input type="checkbox" id="optHard"> <span><span data-i18n="hard">Schwerer Modus</span> <span class="info" tabindex="0" role="img" data-i18n-aria="hardInfo">i<span class="infotip" data-i18n="hardInfo"></span></span></span></label>
     <label class="chk"><input type="checkbox" id="optLabels" checked> <span data-i18n="labels">Ortsnamen anzeigen (Straßenkarte)</span></label>
+    <label class="chk"><input type="checkbox" id="optNoBorders"> <span><span data-i18n="noBorders">Regionsgrenzen ausblenden (Straßenkarte)</span> <span class="info" tabindex="0" role="img" data-i18n-aria="noBordersInfo">i<span class="infotip" data-i18n="noBordersInfo"></span></span></span></label>
     <label class="chk"><input type="checkbox" id="optDots" checked> <span data-i18n="dots">Kleine Gebiete zusätzlich als Punkt anklickbar</span></label>
     <label class="chk"><input type="checkbox" id="optStates" checked> <span data-i18n="states">Grenzen der Bundesländer hervorheben</span></label>
     <label class="chk"><input type="checkbox" id="optGrp"> <span data-i18n="grp">Bundesland beim Namen anzeigen</span></label>
@@ -476,7 +478,7 @@ label.chk input:checked::after{transform:translateX(18px)}
   </form>
 </section>
 <script src="vendor/maplibre-gl.js"></script>
-<script src="i18n.js?v=1.9.0-dev"></script>
-<script src="app.js?v=1.9.0-dev"></script>
+<script src="i18n.js?v=1.10.0-dev"></script>
+<script src="app.js?v=1.10.0-dev"></script>
 </body>
 </html>
