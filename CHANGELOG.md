@@ -8,6 +8,10 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - Erst nach Leons Bestätigung wird `dev` in `main` übernommen, der Zusatz `-dev` entfernt und die Version als Tag `vX.Y.Z` markiert.
 - `main` ist die Version unter https://leonbaumgarten00.github.io/geo-quiz/.
 
+## 1.5.4 (in Arbeit auf dev)
+- Fehlerbehebung: Bei 40 Gebieten lag der gespeicherte Mittelpunkt außerhalb des Gebiets, vor allem bei Landkreisen rund um eine gleichnamige kreisfreie Stadt (z. B. Bamberg, Passau, Regensburg) und bei Brandenburg (Punkt lag in Berlin), außerdem einige Gebiete in Indonesien, auf den Philippinen, Salta und Tabasco. Beim Eingeben zeigte der Pfeil des Eingabefelds dadurch auf das falsche Gebiet. Diese Gebiete haben jetzt einen Punkt in ihrem Inneren (größter Abstand zum Rand)
+- Bauskripte: neues `scripts/innerpoint.py`, das alle Bauskripte nutzen; `scripts/fix_points.py` korrigiert vorhandene Datensätze
+
 ## 1.5.3 (in Arbeit auf dev)
 - Fehlerbehebung Eingeben: Die Tippfehler-Toleranz nahm auch den Namen eines anderen Gebiets als richtig an (z. B. „South Carolina“ für North Carolina, „Hamburg“ für Harburg, „Davao del Sur“ für Lanao del Sur). Jetzt zählt das als falsch
 - Fehlerbehebung: Wer ein Land oder eine Ebene wählt und sofort „Spiel starten“ drückt, spielte noch den alten Datensatz (oder beim ersten Mal blieb die App hängen); bei schnell nacheinander gewählten Ländern konnte das falsche Land geladen werden. Die Knöpfe warten jetzt, bis die Karte geladen ist, und nur die zuletzt gewählte zählt

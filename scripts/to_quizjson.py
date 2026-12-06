@@ -5,6 +5,7 @@ Format: {id,title,attribution,bounds,outline,mask,border,merge:[{city,county,nam
          kreise: FeatureCollection (properties.id), laender: FeatureCollection}
 """
 import json, sys, re, collections, os
+from innerpoint import inner_point   # Punkt im Gebiet (Schwerpunkt liegt bei Gebieten mit Loch außerhalb)
 kreise, laender, outline, mask, border, out = sys.argv[1:7]
 K = json.load(open(kreise)); L = json.load(open(laender))
 def geom(fn, keep_all=False):
@@ -37,7 +38,7 @@ for f in sorted(K["features"], key=lambda f: f["properties"]["AGS"]):
     if names[name] > 1: name += " (Stadt)" if p["BEZ"] in STADT else " (Landkreis)"
     xs = [c[0] for r in rings(f["geometry"]) for c in r]; ys = [c[1] for r in rings(f["geometry"]) for c in r]
     regions.append({"id": p["AGS"], "name": name, "type": p["BEZ"], "group": LAENDER[p["SN_L"]],
-                    "area": round(p["AREA"] / 1e6, 1), "c": centroid(f["geometry"]),
+                    "area": round(p["AREA"] / 1e6, 1), "c": inner_point(f["geometry"], centroid(f["geometry"])),
                     "bbox": [round(min(xs), 4), round(min(ys), 4), round(max(xs), 4), round(max(ys), 4)]})
     feats.append({"type": "Feature", "properties": {"id": p["AGS"]}, "geometry": f["geometry"]})
 
