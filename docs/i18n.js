@@ -36,6 +36,11 @@ window.I18N = {
     wrongType: 'Leider falsch, noch {n} Versuch(e)', solution: 'Gesucht war: {name}', correct: 'Richtig: {name}',
     newBest: 'Neuer Bestwert!', firstRun: 'Erster Durchgang gespeichert.', bestWas: 'Bestwert: {s} % in {t}',
     bestHere: 'Dein Bestwert hier: {s} % in {t}',
+    srsTitle: 'Wiederholen', srsDue: 'heute fällig', srsBtn: 'Wiederholen', srsMore: 'Weiter wiederholen ({n})', reviewTag: 'Wiederholung', dueOpt: '{n} fällig', chipDue: '{n} Regionen heute zum Wiederholen fällig',
+    srsEmpty: 'Noch kein Lernfortschritt. Spiel eine Runde: Was du falsch hattest, kommt hier bald wieder, Sicheres erst nach Tagen.',
+    srsNone: 'Heute ist hier nichts fällig.', srsTomorrow: 'Morgen fällig: {n}.', srsElse: '{n} weitere in anderen Gebieten dieser Ebene.',
+    srsSure: 'sicher', srsLearn: 'im Lernen', srsNew: 'neu',
+    srsInfo: 'Verteiltes Wiederholen: Jede Antwort in jeder Runde wird gemerkt. Falsch oder erst beim 3. Versuch: die Region ist heute wieder fällig. Beim 1. Versuch richtig: sie wandert eine Stufe weiter und kommt erst nach 1, 3, 7, 14 und zuletzt 30 Tagen wieder. Beim 2. Versuch: eine Stufe zurück. „Sicher“ heißt ab 7 Tagen Abstand. Der Fortschritt gilt für beide Spielmodi und wird nur in diesem Browser gespeichert.',
     infoAvail: 'Dieses Land ist im Quiz noch nicht verfügbar.', infoGeoYes: 'Kommt in GeoGuessr vor: Es gibt offizielle Street-View-Abdeckung.', infoGeoNo: 'Kommt in GeoGuessr nicht vor: Es gibt keine offizielle Street-View-Abdeckung.',
     legActive: 'Im Quiz spielbar', legGeo: 'Kommt in GeoGuessr vor', legOff: 'Nicht in GeoGuessr', legAria: 'Legende zum Globus', legTog: 'Legende', introTog: 'Worum geht’s?', more: 'Weitere Knöpfe', fold: 'Einklappen', unfold: 'Ausklappen', special: 'Spezialebene: geht über die üblichen Verwaltungsgebiete hinaus.', version: 'Version {v}'
   },
@@ -73,6 +78,11 @@ window.I18N = {
     wrongType: 'Not quite, {n} attempt(s) left', solution: 'The answer was: {name}', correct: 'Correct: {name}',
     newBest: 'New personal best!', firstRun: 'First round saved.', bestWas: 'Personal best: {s} % in {t}',
     bestHere: 'Your best here: {s} % in {t}',
+    srsTitle: 'Review', srsDue: 'due today', srsBtn: 'Review', srsMore: 'Keep reviewing ({n})', reviewTag: 'Review', dueOpt: '{n} due', chipDue: '{n} regions due for review today',
+    srsEmpty: 'No progress yet. Play a round: whatever you got wrong comes back here soon, what you know well only after days.',
+    srsNone: 'Nothing due here today.', srsTomorrow: 'Due tomorrow: {n}.', srsElse: '{n} more in other areas of this level.',
+    srsSure: 'known', srsLearn: 'learning', srsNew: 'new',
+    srsInfo: 'Spaced repetition: every answer in every round is remembered. Wrong or only on the 3rd try: the region is due again today. Right on the 1st try: it moves up one step and only comes back after 1, 3, 7, 14 and finally 30 days. On the 2nd try: one step down. “Known” means an interval of 7 days or more. Progress counts for both game modes and is only stored in this browser.',
     infoAvail: 'This country is not available in the quiz yet.', infoGeoYes: 'Appears in GeoGuessr: there is official Street View coverage.', infoGeoNo: 'Does not appear in GeoGuessr: there is no official Street View coverage.',
     legActive: 'Playable in the quiz', legGeo: 'Appears in GeoGuessr', legOff: 'Not in GeoGuessr', legAria: 'Globe legend', legTog: 'Legend', introTog: 'What is this?', more: 'More buttons', fold: 'Collapse', unfold: 'Expand', special: 'Special level: goes beyond the usual administrative areas.', version: 'Version {v}'
   }
