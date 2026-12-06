@@ -141,6 +141,27 @@ label.chk input:checked::after{transform:translateX(18px)}
 .stats small{font:500 12px/1 Inter,sans-serif;color:var(--muted)}
 .toast{position:absolute;left:50%;top:104px;transform:translateX(-50%);background:var(--fail);color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;font-size:15px;pointer-events:none;opacity:0;transition:opacity .2s;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis;z-index:3;box-shadow:var(--shadow)}
 .toast.on{opacity:1}.toast.good{background:var(--ink);color:var(--bg)}
+/* Fun-Fact nach jeder Antwort: Kachel unten links (Handy: unten über die Breite, einklappbar) */
+.fact{position:absolute;left:16px;bottom:46px;z-index:2;width:min(400px,calc(100% - 32px));background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);font-size:14px;line-height:1.5}
+.fact.pop{animation:factIn .25s ease-out}
+@keyframes factIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.fhd{display:flex;align-items:center;gap:4px;padding:6px 6px 0 12px}
+.ftog{flex:1;display:flex;align-items:center;gap:10px;min-width:0;min-height:44px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:default}
+.fdot{width:10px;height:10px;border-radius:50%;flex:none}
+.fico{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:var(--acc-soft);color:var(--acc-ink);flex:none}
+.fico svg{width:18px;height:18px}
+.fname{display:flex;flex-direction:column;min-width:0}
+.fname small{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);line-height:1.2}
+.fname span{font:700 17px/1.2 "Space Grotesk",sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ftog .chev{display:none;width:18px;height:18px;margin-left:auto;color:var(--muted);transition:transform .15s}
+.fx{width:36px;height:36px;display:grid;place-items:center;border-radius:10px;border:0;background:none;color:var(--muted);cursor:pointer;padding:0;flex:none}
+.fx:hover{background:var(--raised);color:var(--ink)}
+.fx svg{width:18px;height:18px}
+.fbody{padding:6px 16px 14px}
+.fbody p{margin:0}.fbody p+p{margin-top:8px}
+.fbody a{color:var(--muted);font-size:12px;white-space:nowrap}
+.fbody a:hover{color:var(--acc)}
+.mapwrap:not(.playing) .fdot{display:none}
 .tip,.gtip{pointer-events:none;background:var(--ink);color:var(--bg);padding:5px 10px;border-radius:8px;font-size:14px;font-weight:600;display:none;z-index:5}
 .tip{position:fixed}.gtip{position:absolute}
 .panel,.modal{display:grid;place-items:center;padding:16px;background:var(--scrim)}
@@ -300,6 +321,13 @@ label.chk input:checked::after{transform:translateX(18px)}
   #result.min .big b{font-size:30px}
   #result.min h2{font-size:22px;margin:0}
   #result.min .cardtog svg{transform:rotate(180deg)}
+  .fact{left:12px;right:64px;bottom:calc(12px + env(safe-area-inset-bottom));width:auto;max-height:45%;overflow:auto;font-size:13.5px}
+  .ftog{cursor:pointer}
+  .ftog .chev{display:block}
+  .fact.min .fbody{display:none}
+  .fact.min .ftog .chev{transform:rotate(180deg)}
+  .fhd{padding:4px 4px 0 10px}.fact.min .fhd{padding-bottom:4px}
+  .fbody{padding:4px 14px 12px}
 }
 /* Handy hochkant: Länder-Kachel als Blatt am unteren Rand, Spielleiste in einer Zeile */
 @media(max-width:760px) and (min-height:501px){
@@ -343,13 +371,14 @@ label.chk input:checked::after{transform:translateX(18px)}
   .stats small{font-size:10px}
   .card{max-height:100%}
   #result.min{padding:8px}
+  .fact{right:auto;width:min(360px,calc(100% - 88px));max-height:calc(100% - 90px)}
 }
 .info{position:relative;display:inline-grid;place-items:center;width:18px;height:18px;margin-left:6px;border-radius:50%;border:1.5px solid var(--muted);color:var(--muted);font:700 11px/1 Inter,system-ui,sans-serif;font-style:normal;cursor:help;vertical-align:middle}
 .info:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .infotip{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);width:min(280px,70vw);padding:10px 12px;border-radius:10px;background:var(--ink);color:var(--bg);font:400 13px/1.45 Inter,system-ui,sans-serif;text-align:left;box-shadow:0 8px 24px #0004;opacity:0;visibility:hidden;transition:opacity .12s;z-index:30;pointer-events:none}
 .info:hover .infotip,.info:focus .infotip{opacity:1;visibility:visible}
 @media(max-width:600px){.infotip{left:auto;right:-40px;transform:none}}
-@media(prefers-reduced-motion:reduce){.typebox.shake{animation:none}.toast,label.chk input,label.chk input::after{transition:none}}
+@media(prefers-reduced-motion:reduce){.typebox.shake{animation:none}.toast,label.chk input,label.chk input::after{transition:none}.fact.pop{animation:none}}
 </style>
 </head>
 <body>
@@ -375,6 +404,13 @@ label.chk input:checked::after{transform:translateX(18px)}
     <div class="btns" id="btns"><button class="ic more" id="bMore" type="button" aria-expanded="false" aria-controls="btns" data-i18n-aria="more" data-i18n-title="more" aria-label="Weitere Knöpfe" title="Weitere Knöpfe"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button><button class="ic" id="bLang" type="button" data-lang-toggle data-i18n-aria="lang" data-i18n-title="langTitle" aria-label="Sprache wechseln" title="Sprache wechseln"><span class="flag" aria-hidden="true"></span></button><button class="ic" id="bTheme" type="button" data-theme-toggle data-i18n-aria="theme" data-i18n-title="themeTitle" aria-label="Farbthema wechseln" title="Farbthema wechseln (hell/dunkel)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.29-.29-.44-.65-.44-1.12a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.55-2.5 5.55-5.55C21.97 6.01 17.46 2 12 2z"/><circle cx="13.5" cy="6.5" r="1" fill="currentColor"/><circle cx="17.5" cy="10.5" r="1" fill="currentColor"/><circle cx="8.5" cy="7.5" r="1" fill="currentColor"/><circle cx="6.5" cy="12.5" r="1" fill="currentColor"/></svg></button><button class="ic" id="bGear" type="button" data-i18n-aria="settings" data-i18n-title="settings" aria-label="Einstellungen" title="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
   </div>
   <div class="toast" id="toast"></div>
+  <aside class="fact" id="fact" hidden aria-live="polite">
+    <div class="fhd">
+      <button class="ftog" id="bFactTog" type="button" aria-expanded="true" aria-controls="factBody"><span class="fdot" id="factDot"></span><span class="fico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3Z"/></svg></span><span class="fname"><small data-i18n="factHead">Fun-Fact</small><span id="factName"></span></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
+      <button class="fx" id="bFactX" type="button" data-i18n-aria="factClose" data-i18n-title="factClose" aria-label="Fun-Fact schließen" title="Fun-Fact schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="fbody" id="factBody"></div>
+  </aside>
   <form class="typebox" id="typeBox" hidden autocomplete="off"><input id="typeIn" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" data-i18n-aria="typeAria" aria-label="Name eingeben"><button type="submit" data-i18n-aria="typeOk" aria-label="Prüfen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></button></form>
   <section class="panel" id="result" hidden>
     <div class="card">
@@ -433,13 +469,14 @@ label.chk input:checked::after{transform:translateX(18px)}
     <label class="chk"><input type="checkbox" id="optStates" checked> <span data-i18n="states">Grenzen der Bundesländer hervorheben</span></label>
     <label class="chk"><input type="checkbox" id="optGrp"> <span data-i18n="grp">Bundesland beim Namen anzeigen</span></label>
     <label class="chk"><input type="checkbox" id="optSound" checked> <span data-i18n="sound">Töne abspielen</span></label>
+    <label class="chk"><input type="checkbox" id="optFacts" checked> <span><span data-i18n="facts">Fun-Fact nach jeder Antwort zeigen</span> <span class="info" tabindex="0" role="img" data-i18n-aria="factsInfo">i<span class="infotip" data-i18n="factsInfo"></span></span></span></label>
     <p class="best" id="setNote"></p>
     <p class="best ver"></p>
     <div class="row"><button class="btn pri" type="submit" data-i18n="done">Fertig</button></div>
   </form>
 </section>
 <script src="vendor/maplibre-gl.js"></script>
-<script src="i18n.js?v=1.8.0-dev"></script>
-<script src="app.js?v=1.8.0-dev"></script>
+<script src="i18n.js?v=1.9.0-dev"></script>
+<script src="app.js?v=1.9.0-dev"></script>
 </body>
 </html>

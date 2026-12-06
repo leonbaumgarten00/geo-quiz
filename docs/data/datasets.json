@@ -20,7 +20,7 @@
    "supLabel": "Inselgruppen", "groupsLabel": "Provinzen",
    "sups": [{"name": "Sumatra"}, {"name": "Jawa"}, {"name": "Bali & Nusa Tenggara"}, {"name": "Kalimantan"}, {"name": "Sulawesi"},
             {"name": "Maluku", "off": true}, {"name": "Papua", "off": true}],
-   "file": "data/id-kabupaten.json", "count": 514},
+   "file": "data/id-kabupaten.json", "facts": "data/facts/id-kabupaten.json", "count": 514},
   {"id": "ph-provinces", "country": "PHL", "countryName": "Philippinen", "level": "Provinzen",
    "groupLabel": "Region",
    "en": {"countryName": "Philippines", "level": "Provinces", "groupLabel": "Region"},

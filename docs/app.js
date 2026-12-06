@@ -29,13 +29,13 @@ const ROAD_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const atlasStyle = () => ({version: 8, sources: {}, layers: [{id: 'sea', type: 'background', paint: {'background-color': PAL[theme()].sea}}]});
 // Ebenen der Straßenkarte, die für das Quiz nichts bringen, aber Leistung kosten (Gebäude, POIs, Relief …)
 const DROP = /^(building|poi_|road_one_way|aeroway|airport|landuse_(pitch|track|cemetery|hospital|school)|park_outline|natural_earth|.*hatching|road_area_pattern|highway-name-(path|minor)|highway-shield-us|road_shield_us|water_name|tunnel_(path|service|minor))/;
-const APP_VERSION = '1.8.0-dev';   // siehe CHANGELOG.md; Entwicklungsstände auf dev mit Zusatz „-dev“
+const APP_VERSION = '1.9.0-dev';   // siehe CHANGELOG.md; Entwicklungsstände auf dev mit Zusatz „-dev“
 const V = APP_VERSION;             // Cache-Busting für Datendateien
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
-const OPTS = [['labels', 'optLabels'], ['merge', 'optMerge'], ['dots', 'optDots'], ['states', 'optStates'], ['grp', 'optGrp'], ['hard', 'optHard'], ['sound', 'optSound']];
+const OPTS = [['labels', 'optLabels'], ['merge', 'optMerge'], ['dots', 'optDots'], ['states', 'optStates'], ['grp', 'optGrp'], ['hard', 'optHard'], ['sound', 'optSound'], ['facts', 'optFacts']];
 
 // ---------- Wiederholen: verteiltes Wiederholen mit Leitner-Stufen ----------
 // Je Ebene in localStorage unter gq.srs.<Ebene>: {Region-ID: [Stufe, fällig am Tag]}, gilt für beide Spielmodi.
@@ -146,6 +146,7 @@ function applyLang() {
   if (ds) { renderGroups(grpSel); showBest(); renderSrs(); }
   if (g.ask) $('askName').textContent = t(g.ask);
   if (g.result) renderResult();
+  if (factId && !$('fact').hidden) showFact(factId, factCls);
 }
 
 // ---------- Hauptmenü: Globus ----------
@@ -327,7 +328,7 @@ async function selectCountry(id, fly, dsId) {
 }
 function showHome() {
   if (g.mode === 'play') { g.mode = 'paused'; clearInterval(g.timer); }
-  endRound(); stopHint(); $('result').hidden = true; $('home').hidden = false; showBest();
+  endRound(); stopHint(); hideFact(); $('result').hidden = true; $('home').hidden = false; showBest();
   renderChips(); if (country) renderCountry(); renderSrs();   // Fälligkeiten haben sich in der Runde geändert
   globe.resize();
 }
@@ -346,7 +347,8 @@ async function loadDs(id) {
   try { data = await (await fetch(meta.file + '?v=' + V)).json(); }
   finally { if (seq === loadSeq) setLoading(false); }
   if (seq !== loadSeq) return;
-  dsMeta = meta; ds = data; srs = store.get(srsKey(ds.id)) || {};
+  dsMeta = meta; ds = data; srs = store.get(srsKey(ds.id)) || {}; facts = {};
+  if (meta.facts) loadFacts(meta, seq);
   rawById = new Map(ds.regions.map(r => [r.id, r]));
   renderCountry(); showModeHint();
   $('optMerge').closest('label').hidden = !(ds.merge && ds.merge.length);
@@ -580,7 +582,7 @@ function start(ids, review) {
   if (!ids) ids = regions.filter(r => inSel(r, sel)).map(r => r.id);
   g.scope = ids; g.scopeSet = new Set(ids); g.order = shuffle(ids.slice()); g.pos = -1; g.triesBy = {};
   g.hard = $('optHard').checked; g.typing = gameMode() === 'type';
-  if (g.cur) setFlag(g.cur, 'cur', false); g.cur = null;
+  if (g.cur) setFlag(g.cur, 'cur', false); g.cur = null; hideFact();
   $('wrap').classList.add('playing');
   g.res = {}; g.result = null; g.clicks = 0; g.mode = 'play'; renderCountry();   // Leiste: „· Wiederholung“
   g.elapsed = 0; g.t0 = performance.now();
@@ -590,7 +592,7 @@ function start(ids, review) {
 }
 function explore() {
   if (loading || !ds) return;
-  $('home').hidden = true; ensureMap(); endRound(); map.resize();
+  $('home').hidden = true; ensureMap(); endRound(); hideFact(); map.resize();
   rebuild();   // Gebiete der aktuellen Auswahl (nicht die der letzten Runde, z. B. nach „Fehler üben“)
   renderCountry();
   setAsk('askExplore'); $('askGrp').textContent = '';
@@ -679,7 +681,7 @@ function submitType(e) {
     const cls = ['ok1', 'ok2', 'ok3'][g.tries] || 'fail';
     g.res[id] = cls; srsMark(id, cls); setFlag(id, 'cur', false); setCls(id, cls);
     if (g.hard) setTimeout(() => { if (hidden()) setCls(id, 'todo'); }, 700);
-    SFX.ok(); toast(t('correct', {name: r.name}), true);
+    SFX.ok(); toast(t('correct', {name: r.name}), true); showFact(id, cls);
     next();
   } else {
     g.tries++; g.triesBy[id] = g.tries; SFX.bad();
@@ -688,7 +690,7 @@ function submitType(e) {
     if (g.tries >= 3) {   // nach drei Fehlversuchen: Lösung zeigen, weiter zur nächsten Region
       g.res[id] = 'fail'; srsMark(id, 'fail'); setFlag(id, 'cur', false); setCls(id, 'fail');
       if (g.hard) setTimeout(() => { if (hidden()) setCls(id, 'todo'); }, 700);
-      toast(t('solution', {name: r.name}));
+      toast(t('solution', {name: r.name})); showFact(id, 'fail');
       next();
     } else toast(t('wrongType', {n: 3 - g.tries}));
   }
@@ -699,7 +701,7 @@ function answer(id) {
   if (id === g.cur) {
     g.clicks++;
     const cls = ['ok1', 'ok2', 'ok3'][g.tries] || 'fail';
-    stopHint(); g.res[id] = cls; srsMark(id, cls); setCls(id, cls); SFX.ok();
+    stopHint(); g.res[id] = cls; srsMark(id, cls); setCls(id, cls); SFX.ok(); showFact(id, cls);
     if (g.hard) setTimeout(() => { if (hidden()) setCls(id, 'todo'); }, 700);   // nur kurz aufleuchten
     next();
   } else {
@@ -736,7 +738,7 @@ function renderResult() {
 }
 function setAsk(k) { g.ask = k; $('askName').textContent = t(k); $('askVerb').hidden = true; }
 function finish() {
-  endRound(); g.mode = 'done'; clearInterval(g.timer); tick(); paint();
+  endRound(); hideFact(); g.mode = 'done'; clearInterval(g.timer); tick(); paint();
   const n = g.scope.length, good = g.scope.filter(id => g.res[id] !== 'fail').length;
   const score = Math.round(100 * good / Math.max(g.clicks, 1));
   setAsk('askFinished'); $('askGrp').textContent = ''; renderCountry();
@@ -754,6 +756,37 @@ function finish() {
   g.result = {score, miss, best};
   renderResult();
   foldResult(false); $('result').hidden = false;
+}
+
+// ---------- Fun-Facts (Eselsbrücken; je Ebene eigene Datei data/facts/<id>.json, Quelle je Eintrag) ----------
+let facts = {}, factId = null, factCls = null;
+async function loadFacts(meta, seq) {
+  try {
+    const f = await (await fetch(meta.facts + '?v=' + V)).json();
+    if (seq === loadSeq) facts = f.facts || {};
+  } catch (e) { console.error(e); }
+}
+const factOf = id => { const f = facts[id]; return f && (f[lang()] || f.de) ? f : null; };
+// Nach jeder aufgelösten Region (richtig oder Lösung gezeigt) und beim Erkunden; zusammengefasste Gebiete zeigen alle Teile
+function showFact(id, cls) {
+  if (!$('optFacts').checked) return;
+  const ms = (members.get(id) || [id]).filter(factOf);
+  if (!ms.length) { hideFact(); return; }
+  factId = id; factCls = cls || null;
+  const r = byId.get(id), el = $('fact');
+  $('factName').textContent = r.name;
+  $('factDot').style.background = cls ? COLORS[cls] : 'transparent'; $('factDot').hidden = !cls;
+  $('factBody').innerHTML = ms.map(m => {
+    const f = facts[m], raw = rawById.get(m), sub = ms.length > 1 ? `<b>${esc(raw ? raw.name : m)}:</b> ` : '';
+    const src = f.src ? ` <a href="${esc(f.src)}" target="_blank" rel="noopener">${esc(t('factSrc'))}</a>` : '';
+    return `<p>${sub}${esc(f[lang()] || f.de)}${src}</p>`;
+  }).join('');
+  el.hidden = false; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+}
+function hideFact() { $('fact').hidden = true; factId = null; }
+function foldFact(min) {
+  $('fact').classList.toggle('min', min); store.set('gq.factMin', min);
+  $('bFactTog').setAttribute('aria-expanded', String(!min));
 }
 
 // ---------- Anzeige ----------
@@ -798,6 +831,7 @@ function onClick(e) {
   else if ($('result').hidden) {   // Erkunden/Ergebnis ansehen: Name groß in der Leiste oben, Gruppe darüber
     const r = byId.get(id); g.ask = null;
     $('askName').textContent = r.name; $('askGrp').textContent = r.group || '';
+    showFact(id);
   }
 }
 let hovered = null;
@@ -853,6 +887,10 @@ document.addEventListener('pointerdown', e => {   // Tippen daneben schließt of
 });
 // Kurzer Klick-Ton für Knöpfe (nicht für „Antwort prüfen“, das hat seinen eigenen Ton)
 document.addEventListener('click', e => { if (e.target.tagName === 'INPUT') return; const b = e.target.closest('button, .seg label, .chip'); if (b && !b.closest('#typeBox')) SFX.click(); }, true);
+$('bFactX').onclick = hideFact;
+$('bFactTog').onclick = () => { if (MOB.matches) foldFact(!$('fact').classList.contains('min')); };
+foldFact(!!store.get('gq.factMin'));
+$('optFacts').addEventListener('change', () => { if (!$('optFacts').checked) hideFact(); });
 $('bLook').onclick = () => { $('result').hidden = true; setAsk('askLook'); };
 addEventListener('keydown', e => {
   if (e.key === 'Escape') $('settings').hidden = true;

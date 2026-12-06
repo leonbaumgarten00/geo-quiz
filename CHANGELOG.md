@@ -8,6 +8,11 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - Erst nach Leons Bestätigung wird `dev` in `main` übernommen, der Zusatz `-dev` entfernt und die Version als Tag `vX.Y.Z` markiert.
 - `main` ist die Version unter https://leonbaumgarten00.github.io/geo-quiz/.
 
+## 1.9.0 (in Arbeit auf dev)
+- Neu: Fun-Facts als Eselsbrücke. Nach jeder Region (richtig getroffen oder Lösung gezeigt, in beiden Spielmodi) und beim Antippen in „Karte erkunden“ erscheint eine Kachel mit einem kurzen Fakt zur Region und einem Link zur Quelle. Desktop: unten links; Handy: unten über die Breite, per Tippen auf den Kopf einklappbar. Abschaltbar in den Einstellungen („Fun-Fact nach jeder Antwort zeigen“)
+- Fakten liegen je Ebene in `docs/data/facts/<ebene>.json` (Verweis über `facts` in `datasets.json`), getrennt von `app.js`
+- Erste Ebene: Indonesien Kabupaten & Kota, alle 514 Regionen, auf Deutsch zusammengefasst aus der Einleitung der englischen Wikipedia-Artikel
+
 ## 1.8.0 (in Arbeit auf dev)
 - Neu: Wiederholen mit verteiltem Wiederholen (Leitner-Stufen). Jede Antwort in jeder Runde wird je Ebene und Region gespeichert, für Auswählen und Eingeben gemeinsam. Falsch oder erst beim 3. Versuch: die Region ist heute wieder fällig. Beim 1. Versuch richtig: eine Stufe weiter, sie kommt erst nach 1, 3, 7, 14 und zuletzt 30 Tagen wieder. Beim 2. Versuch: eine Stufe zurück. Noch nicht fällige Regionen rücken nicht vor
 - Die Länder-Kachel zeigt, wie viele Regionen der aktuellen Auswahl (auch bei mehreren Gebieten) heute fällig sind, mit Knopf „Wiederholen“ und einem Balken sicher / im Lernen / neu. Die Länder-Chips tragen ein Abzeichen mit der Zahl fälliger Regionen, die Ebenen-Liste den Zusatz „· n fällig“
