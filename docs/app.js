@@ -29,13 +29,13 @@ const ROAD_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const atlasStyle = () => ({version: 8, sources: {}, layers: [{id: 'sea', type: 'background', paint: {'background-color': PAL[theme()].sea}}]});
 // Ebenen der Straßenkarte, die für das Quiz nichts bringen, aber Leistung kosten (Gebäude, POIs, Relief …)
 const DROP = /^(building|poi_|road_one_way|aeroway|airport|landuse_(pitch|track|cemetery|hospital|school)|park_outline|natural_earth|.*hatching|road_area_pattern|highway-name-(path|minor)|highway-shield-us|road_shield_us|water_name|tunnel_(path|service|minor))/;
-const APP_VERSION = '1.9.0-dev';   // siehe CHANGELOG.md; Entwicklungsstände auf dev mit Zusatz „-dev“
+const APP_VERSION = '1.10.0-dev';   // siehe CHANGELOG.md; Entwicklungsstände auf dev mit Zusatz „-dev“
 const V = APP_VERSION;             // Cache-Busting für Datendateien
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
-const OPTS = [['labels', 'optLabels'], ['merge', 'optMerge'], ['dots', 'optDots'], ['states', 'optStates'], ['grp', 'optGrp'], ['hard', 'optHard'], ['sound', 'optSound'], ['facts', 'optFacts']];
+const OPTS = [['labels', 'optLabels'], ['merge', 'optMerge'], ['dots', 'optDots'], ['states', 'optStates'], ['grp', 'optGrp'], ['hard', 'optHard'], ['sound', 'optSound'], ['facts', 'optFacts'], ['noBorders', 'optNoBorders']];
 
 // ---------- Wiederholen: verteiltes Wiederholen mit Leitner-Stufen ----------
 // Je Ebene in localStorage unter gq.srs.<Ebene>: {Region-ID: [Stufe, fällig am Tag]}, gilt für beide Spielmodi.
@@ -477,7 +477,17 @@ function addLayers() {
 function firstSymbolLayer() { const l = map.getStyle().layers.find(l => l.type === 'symbol'); return l && l.id; }
 function applyOptions() {
   $('optLabels').closest('label').hidden = $('optStyle').value !== 'road';
+  // Grenzen ausblenden geht nur auf der Straßenkarte (auf der leeren Karte wären die Gebiete sonst unsichtbar)
+  $('optNoBorders').disabled = $('optStyle').value !== 'road';
   if (!ready) return;
+  // Ohne Grenzen: Umriss und Punkt nur für beantwortete, falsch geklickte oder gefragte Gebiete zeigen
+  const shown = ['any', ['boolean', ['feature-state', 'wrong'], false], ['boolean', ['feature-state', 'blink'], false], ['boolean', ['feature-state', 'cur'], false],
+    ['match', ['coalesce', ['feature-state', 's'], 'todo'], ['ok1', 'ok2', 'ok3', 'fail'], true, false]];
+  const nb = noBorders();
+  map.setPaintProperty('k-line', 'line-opacity', nb ? ['case', shown, 1, 0] : 1);
+  const dotOp = ['match', ['coalesce', ['feature-state', 's'], 'todo'], 'off', 0, nb ? ['case', shown, 1, 0] : 1];
+  map.setPaintProperty('d-circle', 'circle-opacity', dotOp); map.setPaintProperty('d-circle', 'circle-stroke-opacity', dotOp);
+  if (nb && hovered) setFlag(hovered, 'hover', false);
   const vis = on => on ? 'visible' : 'none';
   map.setLayoutProperty('l-line', 'visibility', vis($('optStates').checked));
   map.setLayoutProperty('d-circle', 'visibility', vis($('optDots').checked));
@@ -493,6 +503,8 @@ function updateDots() {
   const hidden = [...canon].filter(([raw, c]) => raw !== c).map(([raw]) => raw);
   map.setFilter('d-circle', ['all', ['<', ['get', 'area'], maxArea], ['!', ['in', ['get', 'id'], ['literal', hidden]]]]);
 }
+// Regionsgrenzen ausgeblendet: nur mit Straßenkarte wirksam
+const noBorders = () => $('optNoBorders').checked && $('optStyle').value === 'road';
 const dotMax = () => ds.dotMax || 250;   // Gebiete unter dieser Fläche (km²) bekommen einen Klickpunkt
 function setFS(raw, obj) { if (!ready) return; map.setFeatureState({source: 'kreise', id: raw}, obj); if (rawById.get(raw).area < dotMax()) map.setFeatureState({source: 'dots', id: raw}, obj); }
 function setCls(id, s) { for (const m of members.get(id)) { state.set(m, s); setFS(m, {s}); } }
@@ -837,7 +849,7 @@ function onClick(e) {
 let hovered = null;
 function onHover(e) {
   const id = regionAt(e.point), tip = $('tip');
-  if (hovered !== id) { if (hovered) setFlag(hovered, 'hover', false); hovered = id; if (id && g.mode === 'play' && !g.typing && (!g.res[id] || g.hard) && g.scopeSet.has(id)) setFlag(id, 'hover', true); }
+  if (hovered !== id) { if (hovered) setFlag(hovered, 'hover', false); hovered = id; if (id && g.mode === 'play' && !g.typing && !noBorders() && (!g.res[id] || g.hard) && g.scopeSet.has(id)) setFlag(id, 'hover', true); }
   const show = id && (g.mode !== 'play' ? g.scopeSet.has(id) : !!g.res[id] && !g.hard);
   if (!show) { tip.style.display = 'none'; return; }
   tip.textContent = byId.get(id).name; tip.style.display = 'block';
