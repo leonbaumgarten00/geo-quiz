@@ -29,13 +29,55 @@ const ROAD_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const atlasStyle = () => ({version: 8, sources: {}, layers: [{id: 'sea', type: 'background', paint: {'background-color': PAL[theme()].sea}}]});
 // Ebenen der Straßenkarte, die für das Quiz nichts bringen, aber Leistung kosten (Gebäude, POIs, Relief …)
 const DROP = /^(building|poi_|road_one_way|aeroway|airport|landuse_(pitch|track|cemetery|hospital|school)|park_outline|natural_earth|.*hatching|road_area_pattern|highway-name-(path|minor)|highway-shield-us|road_shield_us|water_name|tunnel_(path|service|minor))/;
-const APP_VERSION = '1.7.0-dev';   // siehe CHANGELOG.md; Entwicklungsstände auf dev mit Zusatz „-dev“
+const APP_VERSION = '1.9.0-dev';   // siehe CHANGELOG.md; Entwicklungsstände auf dev mit Zusatz „-dev“
 const V = APP_VERSION;             // Cache-Busting für Datendateien
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
 const OPTS = [['labels', 'optLabels'], ['merge', 'optMerge'], ['dots', 'optDots'], ['states', 'optStates'], ['grp', 'optGrp'], ['hard', 'optHard'], ['sound', 'optSound'], ['facts', 'optFacts']];
+
+// ---------- Wiederholen: verteiltes Wiederholen mit Leitner-Stufen ----------
+// Je Ebene in localStorage unter gq.srs.<Ebene>: {Region-ID: [Stufe, fällig am Tag]}, gilt für beide Spielmodi.
+// Jede Antwort jeder Runde zählt: beim 1. Versuch richtig und fällig = eine Stufe weiter (Abstand SRS_DAYS),
+// beim 2. Versuch = eine Stufe zurück (mind. 1), beim 3. Versuch oder nicht gefunden = Stufe 0 (heute wieder fällig).
+// Noch nicht fällige Regionen rücken nicht vor (sonst würde tägliches Durchspielen die Abstände aufblähen).
+const SRS_DAYS = [0, 1, 3, 7, 14, 30], SRS_SURE = 3;   // ab Stufe 3 (7 Tage) gilt eine Region als sicher
+const today = () => { const d = new Date(); return Math.floor((d - d.getTimezoneOffset() * 6e4) / 864e5); };   // Tag nach Ortszeit
+const srsKey = id => 'gq.srs.' + id;
+let srs = {};   // Fortschritt der geladenen Ebene
+function srsMark(id, cls) {
+  if (!ds) return;
+  const e = srs[id], d = today(), top = SRS_DAYS.length - 1;
+  let b;
+  if (cls === 'ok1') { if (e && e[1] > d) return; b = e ? Math.min(e[0] + 1, top) : 1; }
+  else if (cls === 'ok2') b = Math.max(1, (e ? e[0] : 1) - 1);
+  else b = 0;
+  srs[id] = [b, d + SRS_DAYS[b]];
+  store.set(srsKey(ds.id), srs);
+}
+// Fällige Regionen einer Ebene ohne sie zu laden (für die Länder-Chips und die Ebenen-Liste)
+const dueIn = dsId => { const d = today(); return Object.values(store.get(srsKey(dsId)) || {}).filter(e => e[1] <= d).length; };
+const dueIds = () => { const d = today(); return regions.filter(r => inSel(r, grpSel) && srs[r.id] && srs[r.id][1] <= d).map(r => r.id); };
+function renderSrs() {
+  if (!ds) return;
+  const d = today(), sel = regions.filter(r => inSel(r, grpSel));
+  let due = 0, sure = 0, learn = 0, tom = 0;
+  for (const r of sel) {
+    const e = srs[r.id]; if (!e) continue;
+    if (e[1] <= d) due++; else if (e[1] === d + 1) tom++;
+    if (e[0] >= SRS_SURE) sure++; else learn++;
+  }
+  const fresh = sel.length - sure - learn, other = grpSel === '*' ? 0 : regions.filter(r => !inSel(r, grpSel) && srs[r.id] && srs[r.id][1] <= d).length;
+  $('srs').classList.toggle('due', due > 0);
+  $('srsDue').textContent = due; $('bReview').disabled = !due;
+  const pct = n => (100 * n / Math.max(sel.length, 1)).toFixed(2) + '%';
+  $('srsBar').innerHTML = sure + learn ? `<i style="width:${pct(sure)};background:${COLORS.ok1}"></i><i style="width:${pct(learn)};background:${COLORS.ok2}"></i>` : '';
+  const k = (n, c, l) => `<span class="k" style="--c:${c}"><b>${n}</b> ${esc(t(l))}</span>`;
+  $('srsTxt').innerHTML = !(sure + learn) ? esc(t('srsEmpty'))
+    : k(sure, COLORS.ok1, 'srsSure') + k(learn, COLORS.ok2, 'srsLearn') + k(fresh, 'var(--line2)', 'srsNew') +
+      '<br>' + esc([!due && t('srsNone'), tom && t('srsTomorrow', {n: tom}), other && t('srsElse', {n: other})].filter(Boolean).join(' '));
+}
 
 let countries = [], catalog = [], ds = null, dsMeta = null, map = null, ready = false, styleReady = false, country = null;
 let regions = [], byId = new Map(), members = new Map(), canon = new Map(), rawById = new Map();
@@ -83,7 +125,11 @@ async function init() {
   globe.jumpTo({center: [-15, 30], zoom: homeZoom(30)});
 }
 function renderChips() {
-  $('chips').innerHTML = countries.map(id => `<button class="chip" type="button" data-c="${esc(id)}">${esc(dsT(catalog.find(c => c.country === id), 'countryName'))}</button>`).join('');
+  // Abzeichen am Land: so viele Regionen sind heute zum Wiederholen fällig (alle Ebenen zusammen)
+  $('chips').innerHTML = countries.map(id => {
+    const n = catalog.filter(c => c.country === id).reduce((a, c) => a + dueIn(c.id), 0);
+    return `<button class="chip" type="button" data-c="${esc(id)}">${esc(dsT(catalog.find(c => c.country === id), 'countryName'))}${n ? `<span class="due" title="${esc(t('chipDue', {n}))}" aria-label="${esc(t('chipDue', {n}))}">${n}</span>` : ''}</button>`;
+  }).join('');
 }
 // Alle Texte in der gewählten Sprache setzen (beim Start und beim Umschalten)
 function applyLang() {
@@ -97,7 +143,7 @@ function applyLang() {
   if (country) renderCountry(); else dsLabels();
   if (ds) showModeHint();
   renderInfo();
-  if (ds) { renderGroups(grpSel); showBest(); }
+  if (ds) { renderGroups(grpSel); showBest(); renderSrs(); }
   if (g.ask) $('askName').textContent = t(g.ask);
   if (g.result) renderResult();
   if (factId && !$('fact').hidden) showFact(factId, factCls);
@@ -253,10 +299,10 @@ function renderCountry() {
   const list = catalog.filter(c => c.country === country), cur = $('selDs').value;
   $('pickName').textContent = dsT(list[0], 'countryName');
   // Spezialebenen (über Verwaltungsgrenzen hinaus, z. B. Vorwahlbereiche) mit ★ und eigener Farbe
-  $('selDs').innerHTML = list.map(c => `<option value="${esc(c.id)}"${c.special ? ' class="sp"' : ''}>${c.special ? '★ ' : ''}${esc(dsT(c, 'level'))} (${c.count})</option>`).join('');
+  $('selDs').innerHTML = list.map(c => `<option value="${esc(c.id)}"${c.special ? ' class="sp"' : ''}>${c.special ? '★ ' : ''}${esc(dsT(c, 'level'))} (${c.count})${(n => n ? ' · ' + esc(t('dueOpt', {n})) : '')(dueIn(c.id))}</option>`).join('');
   if (cur && list.some(c => c.id === cur)) $('selDs').value = cur;
   markSpecial();
-  if (dsMeta) { $('dsTitle').textContent = dsT(dsMeta, 'countryName'); $('grpLabel').textContent = (!dsMeta.sups && dsT(dsMeta, 'groupLabel')) || t('area'); /* mit Obergruppen neutral „Gebiet“ */ }
+  if (dsMeta) { $('dsTitle').textContent = dsT(dsMeta, 'countryName') + (g.review && g.mode === 'play' ? ' · ' + t('reviewTag') : ''); $('grpLabel').textContent = (!dsMeta.sups && dsT(dsMeta, 'groupLabel')) || t('area'); /* mit Obergruppen neutral „Gebiet“ */ }
   dsLabels();
 }
 function markSpecial() {
@@ -283,6 +329,7 @@ async function selectCountry(id, fly, dsId) {
 function showHome() {
   if (g.mode === 'play') { g.mode = 'paused'; clearInterval(g.timer); }
   endRound(); stopHint(); hideFact(); $('result').hidden = true; $('home').hidden = false; showBest();
+  renderChips(); if (country) renderCountry(); renderSrs();   // Fälligkeiten haben sich in der Runde geändert
   globe.resize();
 }
 
@@ -300,7 +347,7 @@ async function loadDs(id) {
   try { data = await (await fetch(meta.file + '?v=' + V)).json(); }
   finally { if (seq === loadSeq) setLoading(false); }
   if (seq !== loadSeq) return;
-  dsMeta = meta; ds = data; facts = {};
+  dsMeta = meta; ds = data; srs = store.get(srsKey(ds.id)) || {}; facts = {};
   if (meta.facts) loadFacts(meta, seq);
   rawById = new Map(ds.regions.map(r => [r.id, r]));
   renderCountry(); showModeHint();
@@ -472,7 +519,7 @@ function rebuild(keepGroup) {
   const s = grpSel;
   g.mode = 'idle'; clearInterval(g.timer);
   g.scope = regions.filter(r => inSel(r, s)).map(r => r.id); g.scopeSet = new Set(g.scope); g.res = {};
-  stopHint(); paint(); fit(); showBest(); updateDots();
+  stopHint(); paint(); fit(); showBest(); updateDots(); renderSrs();
 }
 // Auswahl „Gebiet“: alle ('*') oder beliebig viele Gruppen (z. B. Bayern + Baden-Württemberg) und Obergruppen
 // (z. B. Inselgruppe, Wert mit Präfix „§“), mehrere Werte mit „|“ verbunden. Ein einzelner Wert entspricht der
@@ -524,18 +571,21 @@ const isCode = () => !!ds && ds.regions.every(r => /^\d+$/.test(r.name));
 function showModeHint() { $('modeHint').textContent = t(gameMode() === 'click' ? 'modeHintClick' : isCode() ? 'modeHintTypeCode' : 'modeHintType'); }
 
 // ---------- Spiel ----------
-function start(ids) {
+// ids: nur diese Regionen (Fehler üben, Wiederholen); review: Wiederholungsrunde mit fälligen Regionen
+function start(ids, review) {
   if (loading || !ds) return;
   $('home').hidden = true; ensureMap();
   const sel = grpSel;
   store.set('gq.ds', ds.id); store.set('gq.group.' + ds.id, sel);
-  g.key = ids ? '' : bestKey();   // „Fehler üben“ zählt nicht für Bestwerte
+  g.key = ids ? '' : bestKey();   // „Fehler üben“ und Wiederholen zählen nicht für Bestwerte
+  g.review = !!review;
   if (!ids) ids = regions.filter(r => inSel(r, sel)).map(r => r.id);
   g.scope = ids; g.scopeSet = new Set(ids); g.order = shuffle(ids.slice()); g.pos = -1; g.triesBy = {};
   g.hard = $('optHard').checked; g.typing = gameMode() === 'type';
   if (g.cur) setFlag(g.cur, 'cur', false); g.cur = null; hideFact();
   $('wrap').classList.add('playing');
-  g.res = {}; g.result = null; g.clicks = 0; g.mode = 'play'; g.elapsed = 0; g.t0 = performance.now();
+  g.res = {}; g.result = null; g.clicks = 0; g.mode = 'play'; renderCountry();   // Leiste: „· Wiederholung“
+  g.elapsed = 0; g.t0 = performance.now();
   clearInterval(g.timer); g.timer = setInterval(tick, 250);
   $('result').hidden = true;
   stopHint(); paint(); map.resize(); fit(); next(); stats();
@@ -544,6 +594,7 @@ function explore() {
   if (loading || !ds) return;
   $('home').hidden = true; ensureMap(); endRound(); hideFact(); map.resize();
   rebuild();   // Gebiete der aktuellen Auswahl (nicht die der letzten Runde, z. B. nach „Fehler üben“)
+  renderCountry();
   setAsk('askExplore'); $('askGrp').textContent = '';
 }
 // Nächste (dir = 1) oder vorherige (dir = -1) noch offene Region in der Reihenfolge der Runde
@@ -628,7 +679,7 @@ function submitType(e) {
   g.clicks++;
   if (matches($('typeIn').value, r.name, regions.filter(o => o.id !== id).map(o => o.name))) {
     const cls = ['ok1', 'ok2', 'ok3'][g.tries] || 'fail';
-    g.res[id] = cls; setFlag(id, 'cur', false); setCls(id, cls);
+    g.res[id] = cls; srsMark(id, cls); setFlag(id, 'cur', false); setCls(id, cls);
     if (g.hard) setTimeout(() => { if (hidden()) setCls(id, 'todo'); }, 700);
     SFX.ok(); toast(t('correct', {name: r.name}), true); showFact(id, cls);
     next();
@@ -637,7 +688,7 @@ function submitType(e) {
     const tb = $('typeBox'); tb.classList.remove('shake'); void tb.offsetWidth; tb.classList.add('shake');
     $('typeIn').select();
     if (g.tries >= 3) {   // nach drei Fehlversuchen: Lösung zeigen, weiter zur nächsten Region
-      g.res[id] = 'fail'; setFlag(id, 'cur', false); setCls(id, 'fail');
+      g.res[id] = 'fail'; srsMark(id, 'fail'); setFlag(id, 'cur', false); setCls(id, 'fail');
       if (g.hard) setTimeout(() => { if (hidden()) setCls(id, 'todo'); }, 700);
       toast(t('solution', {name: r.name})); showFact(id, 'fail');
       next();
@@ -650,7 +701,7 @@ function answer(id) {
   if (id === g.cur) {
     g.clicks++;
     const cls = ['ok1', 'ok2', 'ok3'][g.tries] || 'fail';
-    stopHint(); g.res[id] = cls; setCls(id, cls); SFX.ok(); showFact(id, cls);
+    stopHint(); g.res[id] = cls; srsMark(id, cls); setCls(id, cls); SFX.ok(); showFact(id, cls);
     if (g.hard) setTimeout(() => { if (hidden()) setCls(id, 'todo'); }, 700);   // nur kurz aufleuchten
     next();
   } else {
@@ -679,7 +730,10 @@ function renderResult() {
   $('resLegend').innerHTML = LABEL_KEYS.map(k =>
     `<span class="sw" style="background:${COLORS[k]}"></span><span>${esc(t(k))}</span><span class="n">${cnt(k)}</span>`).join('');
   $('resMiss').innerHTML = miss.map(id => `<li><span class="sw" style="background:${COLORS[g.res[id]]}"></span>${esc(byId.get(id).name)}</li>`).join('');
-  $('bMiss').hidden = !miss.length; $('bMiss').textContent = t('practiseN', {n: miss.length});
+  // Nach einer Wiederholungsrunde: statt „Fehler üben“ mit allem weitermachen, was jetzt noch fällig ist
+  const due = g.review ? dueIds().length : 0;
+  $('bMiss').hidden = !miss.length || g.review; $('bMiss').textContent = t('practiseN', {n: miss.length});
+  $('bReviewMore').hidden = !due; $('bReviewMore').textContent = t('srsMore', {n: due});
   $('resBest').textContent = !best ? '' : best.kind === 'bestWas' ? t('bestWas', {s: best.b.score, t: fmt(best.b.time)}) : t(best.kind);
 }
 function setAsk(k) { g.ask = k; $('askName').textContent = t(k); $('askVerb').hidden = true; }
@@ -687,7 +741,7 @@ function finish() {
   endRound(); hideFact(); g.mode = 'done'; clearInterval(g.timer); tick(); paint();
   const n = g.scope.length, good = g.scope.filter(id => g.res[id] !== 'fail').length;
   const score = Math.round(100 * good / Math.max(g.clicks, 1));
-  setAsk('askFinished'); $('askGrp').textContent = '';
+  setAsk('askFinished'); $('askGrp').textContent = ''; renderCountry();
   const order = ['fail', 'ok3', 'ok2'];
   const miss = g.scope.filter(id => g.res[id] !== 'ok1')
     .sort((a, b) => order.indexOf(g.res[a]) - order.indexOf(g.res[b]) || byId.get(a).name.localeCompare(byId.get(b).name, 'de'));
@@ -793,6 +847,8 @@ function onHover(e) {
 // ---------- Bedienung ----------
 $('pick').onsubmit = e => { e.preventDefault(); start(); };
 $('bExplore').onclick = explore;
+const review = () => { const ids = dueIds(); if (ids.length) start(ids, true); };
+$('bReview').onclick = review; $('bReviewMore').onclick = review;
 $('selDs').onchange = () => { markSpecial(); loadDs($('selDs').value); };
 $('grpBtn').onclick = () => grpOpen($('grpPop').hidden);
 $('grpPop').onchange = e => { if (e.target.matches('input')) grpToggle(e.target.value, e.target.checked); };
