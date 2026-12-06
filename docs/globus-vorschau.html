@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Globus-Vorschau · geoquiz</title>
+<link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Farben wie in index.html (hell „Papieratlas“, dunkel „Gletscher“) */
+:root{--bg:#f4f1ea;--panel:#fff;--raised:#ece7dc;--line:#ddd6c8;--line2:#c9c1b1;--muted:#5a666b;--ink:#18262c;--acc:#0e7c86;--on-acc:#fff;--acc-soft:#0e7c861a;--shadow:0 10px 30px #18262c1f;
+  --g-active:#0e7c86;--g-geo:#ece6d9;--g-off:#8e9995}
+:root[data-theme=dark]{--bg:#0c1524;--panel:#15223a;--raised:#1c2b47;--line:#2a3b5c;--line2:#3a4e74;--muted:#9aabc8;--ink:#eef3fa;--acc:#6cc4ff;--on-acc:#06223a;--acc-soft:#6cc4ff1f;--shadow:0 12px 32px #0008;
+  --g-active:#6cc4ff;--g-geo:#3d5d90;--g-off:#252d3b}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:#03050b;color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow:hidden;height:100dvh}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;margin:0}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+
+/* Weltall: „heute“ = Verlauf + stars.svg, „milch“ = Canvas-Himmel wie auf experimental */
+#space{position:fixed;inset:0;background:radial-gradient(ellipse at 40% 55%,#0d1830 0%,#070b17 55%,#03050b 100%)}
+#space::before{content:"";position:absolute;inset:0;background:url(stars.svg) center/cover no-repeat}
+body.milch #space{background:#010207}
+body.milch #space::before{display:none}
+#sky,#twinkle{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none}
+body.milch #sky,body.milch #twinkle{display:block}
+
+#globe{position:fixed;inset:0}
+#globe .maplibregl-canvas{cursor:grab}
+.maplibregl-ctrl-attrib{font-size:11px}
+:root[data-theme=dark] .maplibregl-ctrl-attrib{background:#0b1022cc;color:var(--muted)}
+:root[data-theme=dark] .maplibregl-ctrl-attrib a{color:var(--ink)}
+/* Kugel-Beleuchtung: liegt genau über der Globusscheibe (Position in JS), Licht von oben links */
+#shade{position:fixed;left:0;top:0;border-radius:50%;pointer-events:none;display:none;will-change:transform}
+body.licht #shade{display:block}
+
+/* Kopf */
+.head{position:fixed;left:24px;top:20px;z-index:3;pointer-events:none;max-width:min(560px,calc(100% - 48px))}
+.logo{display:flex;align-items:center;gap:10px;font:700 30px/1 "Space Grotesk",sans-serif;letter-spacing:-.03em;color:#eef3fa}
+.logo b{color:var(--acc);font-weight:700}
+:root:not([data-theme=dark]) .logo b{color:#5ccad3}
+.mark{width:38px;height:38px}
+.m-o{fill:#15223a;stroke:#eef3fa;stroke-width:3}.m-g{fill:none;stroke:#eef3fa66;stroke-width:2}.m-r{fill:var(--acc);stroke:#15223a;stroke-width:1.5}.m-p{fill:#15223a}
+.head p{margin:8px 0 0;color:#c9d4e6;font-size:14px}
+
+/* Bedienfeld */
+.panel{position:fixed;right:16px;top:16px;z-index:4;width:360px;max-height:calc(100dvh - 32px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:18px}
+.panel h2{font-size:19px}
+.panel .lead{margin:4px 0 14px;color:var(--muted);font-size:13.5px}
+.grp{margin:0 0 14px}
+.grp>span{display:block;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{flex:1 1 auto;min-height:40px;padding:6px 12px;border-radius:10px;border:1px solid var(--line2);background:transparent;cursor:pointer;font-weight:600;font-size:14px}
+.seg button:hover{background:var(--raised)}
+.seg button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
+.vars{display:flex;flex-direction:column;gap:6px}
+.vars button{display:flex;gap:10px;align-items:flex-start;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:transparent;cursor:pointer}
+.vars button:hover{background:var(--raised)}
+.vars button[aria-pressed=true]{border-color:var(--acc);background:var(--acc-soft);box-shadow:0 0 0 1px var(--acc)}
+.vars .n{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--raised);font-weight:700;font-size:13px}
+.vars button[aria-pressed=true] .n{background:var(--acc);color:var(--on-acc)}
+.vars b{display:block;font-size:14.5px}
+.vars small{display:block;color:var(--muted);font-size:12.5px;line-height:1.35;margin-top:2px}
+.tog{display:none}
+
+/* Legende wie im Hauptmenü */
+.legend{position:fixed;left:24px;bottom:24px;z-index:3;margin:0;padding:10px 14px;list-style:none;background:var(--panel);border:1px solid var(--line);border-radius:12px;font-size:13px;color:var(--ink);box-shadow:var(--shadow)}
+.legend li{display:flex;align-items:center;gap:8px;line-height:1.9}
+.sw{width:13px;height:13px;border-radius:3px;border:1px solid #0003}
+.g-active{background:var(--g-active)}.g-geo{background:var(--g-geo)}.g-off{background:var(--g-off)}
+
+/* Handy: Kopf kleiner, Bedienfeld als einklappbares Blatt unten, Legende ausgeblendet */
+@media (max-width:760px),(max-height:500px) and (hover:none){
+  .head{left:14px;top:12px}
+  .logo{font-size:24px}.mark{width:30px;height:30px}
+  .head p{display:none}
+  .legend{display:none}
+  .panel{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:55dvh;padding:12px 14px;border-radius:16px}
+  .panel .lead{display:none}
+  .tog{display:flex;align-items:center;justify-content:space-between;width:100%;background:none;border:0;padding:2px 0 8px;cursor:pointer;font:600 16px "Space Grotesk",Inter,sans-serif}
+  .tog svg{width:20px;height:20px;transition:transform .2s}
+  .panel h2{display:none}
+  .panel.fold .body{display:none}
+  .panel.fold .tog{padding-bottom:2px}
+  .panel.fold .tog svg{transform:rotate(180deg)}
+  .vars small{display:none}
+  .vars{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .vars button{padding:8px 10px;align-items:center}
+  .vars button:first-child{grid-column:1/-1}
+}
+@media (max-height:500px) and (hover:none){
+  .panel{left:auto;right:8px;top:8px;bottom:8px;width:330px;max-height:none}
+}
+</style>
+</head>
+<body class="relief licht">
+<div id="space"><canvas id="sky"></canvas><canvas id="twinkle"></canvas></div>
+<div id="globe"></div>
+<div id="shade"></div>
+
+<div class="head">
+  <div class="logo"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27" class="m-o"/><ellipse cx="32" cy="32" rx="12" ry="27" class="m-g"/><path d="M5 32H59" class="m-g"/><path d="M34.5 9 L44 9 L51.5 14.5 L53 23 L47 28.5 L40 27 L35.5 20 Z" class="m-r"/><circle cx="44" cy="18.5" r="2.6" class="m-p"/></svg><span>geo<b>quiz</b></span></div>
+  <p>Vorschau: neue Globus-Varianten fürs Hauptmenü</p>
+</div>
+
+<aside class="panel" id="panel">
+  <button class="tog" id="tog" type="button" aria-expanded="true"><span>Globus-Varianten</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+  <h2>Globus-Varianten</h2>
+  <p class="lead">Farben, Legende und Bedienung bleiben wie heute. Die Varianten legen nur Licht, Relief und Atmosphäre darüber. Globus drehen und zoomen geht wie im Hauptmenü.</p>
+  <div class="body">
+    <div class="grp"><span>Variante</span><div class="vars" id="vars"></div></div>
+    <div class="grp"><span>Darstellung</span><div class="seg" id="theme"><button type="button" data-v="light">Hell</button><button type="button" data-v="dark">Dunkel</button></div></div>
+    <div class="grp" style="margin:0"><span>Sternenhimmel</span><div class="seg" id="stars"><button type="button" data-v="heute">Wie heute</button><button type="button" data-v="milch">Milchstraße</button></div></div>
+  </div>
+</aside>
+
+<ul class="legend"><li><span class="sw g-active"></span>Im Quiz spielbar</li><li><span class="sw g-geo"></span>Kommt in GeoGuessr vor</li><li><span class="sw g-off"></span>Nicht in GeoGuessr</li></ul>
+
+<script src="vendor/maplibre-gl.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const V = 'globus-vorschau-4';
+// Farben wie PAL in app.js
+const PAL = {
+  light: {ocean: '#245e74', land: '#ece6d9', landHover: '#ddd5c4', landOff: '#8e9995', landOffHover: '#a4aeaa', edge: '#a99f8b', active: '#0e7c86', activeHover: '#12959f', glow: '#6fc3ca'},
+  dark:  {ocean: '#0a1424', land: '#3d5d90', landHover: '#4e72ab', landOff: '#252d3b', landOffHover: '#323c4e', edge: '#0c1524', active: '#6cc4ff', activeHover: '#a6dcff', glow: '#6cc4ff'}};
+// Stärke der Raster-Ebenen je Darstellung
+const OP = {
+  light: {relief: 0.72, sea: 0.85, clouds: 0.8},
+  dark:  {relief: 1, sea: 0.8, clouds: 0.5}};
+const VARS = [
+  {id: 'heute', n: '0', name: 'Wie heute', d: 'Zum Vergleich: flache Flächen, Atmosphärenschimmer.', relief: false, licht: false, clouds: false},
+  {id: 'relief', n: 'A', name: 'Relief', d: 'Gebirge plastisch schattiert, Meerestiefen: helle Schelfmeere, dunklere Tiefsee.', relief: true, licht: false, clouds: false},
+  {id: 'licht', n: 'B', name: 'Licht', d: 'Flache Farben wie heute, aber als beleuchtete Kugel: Licht von oben links, weicher Schatten zum Rand, Glanz auf dem Meer.', relief: false, licht: true, clouds: false},
+  {id: 'beides', n: 'C', name: 'Relief + Licht', d: 'A und B zusammen. Mein Favorit: deutlich räumlicher, Farben und Legende bleiben klar.', relief: true, licht: true, clouds: false},
+  {id: 'wolken', n: 'D', name: 'Relief + Licht + Wolken', d: 'Wie C, dazu eine dezente, gezeichnete Wolkenschicht (keine Satellitenbilder).', relief: true, licht: true, clouds: true}];
+const q = new URLSearchParams(location.search);
+const S = {v: q.get('v') || 'beides', theme: q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'), stars: q.get('stars') || 'milch'};
+const th = () => S.theme;
+let globe, active = [], geo = [], skyDraw = null, padGlobe = () => {};
+
+function landColor() {
+  const c = PAL[th()], hov = ['boolean', ['feature-state', 'hover'], false];
+  return ['case', ['in', ['get', 'id'], ['literal', active]], ['case', hov, c.activeHover, c.active],
+    ['in', ['get', 'id'], ['literal', geo]], ['case', hov, c.landHover, c.land], ['case', hov, c.landOffHover, c.landOff]];
+}
+const tiles = n => ({type: 'raster', tiles: [location.href.replace(/[^/]*([?#].*)?$/, '') + `globe/${n}/{z}/{x}/{y}.webp?v=${V}`], tileSize: 128, maxzoom: 3});
+const gz = z => { const el = $('globe'); return Math.max(0, z + Math.log2(Math.min(el.clientWidth, el.clientHeight) / 900)); };
+
+function apply() {
+  const v = VARS.find(x => x.id === S.v) || VARS[3], c = PAL[th()], o = OP[th()];
+  document.documentElement.dataset.theme = th();
+  document.body.classList.toggle('licht', v.licht);
+  document.body.classList.toggle('milch', S.stars === 'milch');
+  if (skyDraw) skyDraw();
+  for (const b of document.querySelectorAll('#vars button')) b.setAttribute('aria-pressed', b.dataset.v === v.id);
+  for (const b of document.querySelectorAll('#theme button')) b.setAttribute('aria-pressed', b.dataset.v === th());
+  for (const b of document.querySelectorAll('#stars button')) b.setAttribute('aria-pressed', b.dataset.v === S.stars);
+  history.replaceState(null, '', `?v=${v.id}&theme=${th()}&stars=${S.stars}`);
+  shadeStyle(v);
+  if (!globe || !globe.getLayer('sea')) return;
+  globe.setPaintProperty('ocean', 'background-color', c.ocean);
+  globe.setPaintProperty('land', 'fill-color', landColor());
+  globe.setPaintProperty('edge', 'line-color', c.edge);
+  globe.setPaintProperty('glow', 'line-color', c.glow);
+  globe.setLayoutProperty('sea', 'visibility', v.relief ? 'visible' : 'none');
+  globe.setLayoutProperty('relief', 'visibility', v.relief ? 'visible' : 'none');
+  globe.setLayoutProperty('clouds', 'visibility', v.clouds ? 'visible' : 'none');
+  globe.setPaintProperty('sea', 'raster-opacity', o.sea);
+  globe.setPaintProperty('relief', 'raster-opacity', o.relief);
+  globe.setPaintProperty('clouds', 'raster-opacity', o.clouds);
+  // Bei Licht-Varianten: Kante zwischen Ländern feiner, damit Relief und Licht wirken
+  globe.setPaintProperty('edge', 'line-opacity', v.relief ? 0.75 : 1);
+  globe.setSky({'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, v.licht ? 1 : 1, 4, 0.8, 6, 0]});
+}
+
+// Kugel-Beleuchtung: Lichtquelle oben links (wie die Hangschattierung), weicher Schatten zum rechten unteren Rand,
+// breiter Glanz auf der Lichtseite, schmaler heller Saum am Rand (Atmosphäre von innen)
+function shadeStyle(v) {
+  const el = $('shade');
+  if (th() === 'dark') el.style.background = [
+    'radial-gradient(circle at 34% 28%, rgba(220,236,255,.20) 0%, rgba(200,225,255,.08) 18%, rgba(200,225,255,0) 38%)',
+    'radial-gradient(circle at 36% 30%, rgba(0,4,14,0) 38%, rgba(0,4,14,.30) 70%, rgba(0,3,10,.62) 100%)',
+    'radial-gradient(circle at 50% 50%, rgba(120,190,255,0) 90%, rgba(120,190,255,.22) 98.5%, rgba(120,190,255,0) 100%)'].join(',');
+  else el.style.background = [
+    'radial-gradient(circle at 34% 28%, rgba(255,255,250,.30) 0%, rgba(255,255,245,.10) 20%, rgba(255,255,245,0) 40%)',
+    'radial-gradient(circle at 36% 30%, rgba(10,30,40,0) 40%, rgba(10,30,40,.20) 72%, rgba(6,20,30,.48) 100%)',
+    'radial-gradient(circle at 50% 50%, rgba(170,235,240,0) 90%, rgba(170,235,240,.30) 98.5%, rgba(170,235,240,0) 100%)'].join(',');
+}
+// Lage der Globusscheibe auf dem Bildschirm: Mittelpunkt + größter Abstand projizierter Punkte nahe dem Rand
+function dest(lng, lat, deg) {
+  const p1 = lat * Math.PI / 180, d = deg * Math.PI / 180, b = Math.PI / 2;
+  const p2 = Math.asin(Math.sin(p1) * Math.cos(d) + Math.cos(p1) * Math.sin(d) * Math.cos(b));
+  const l2 = lng * Math.PI / 180 + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(p1), Math.cos(d) - Math.sin(p1) * Math.sin(p2));
+  return [l2 * 180 / Math.PI, p2 * 180 / Math.PI];
+}
+function placeShade() {
+  if (!document.body.classList.contains('licht')) return;
+  const c = globe.getCenter(), p0 = globe.project(c);
+  let r = 0;
+  for (let a = 60; a <= 90; a += 1) { const q = globe.project(dest(c.lng, c.lat, a)); r = Math.max(r, Math.hypot(q.x - p0.x, q.y - p0.y)); }
+  const el = $('shade'), d = 2 * r + 2;
+  el.style.width = el.style.height = d + 'px';
+  el.style.transform = `translate(${p0.x - r - 1}px,${p0.y - r - 1}px)`;
+}
+
+function init() {
+  globe = new maplibregl.Map({container: 'globe', center: q.has('c') ? q.get('c').split(',').map(Number) : [10, 30], zoom: q.has('z') ? +q.get('z') : gz(1.6), minZoom: 0, maxZoom: 5,
+    attributionControl: {compact: true, customAttribution: 'Natural Earth · Relief: Mapzen Terrain (AWS Open Data)'}, dragRotate: false, touchPitch: false,
+    style: {version: 8, projection: {type: 'globe'},
+      sky: {'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 4, 0.8, 6, 0]},
+      sources: {w: {type: 'geojson', data: 'data/world.json?v=1.2.0-dev', promoteId: 'id'}, sea: tiles('sea'), relief: tiles('relief'), clouds: tiles('clouds')},
+      layers: [
+        {id: 'ocean', type: 'background', paint: {'background-color': PAL[th()].ocean}},
+        {id: 'sea', type: 'raster', source: 'sea', layout: {visibility: 'none'}, paint: {'raster-fade-duration': 0, 'raster-resampling': 'linear'}},
+        {id: 'land', type: 'fill', source: 'w', paint: {'fill-color': landColor()}},
+        {id: 'relief', type: 'raster', source: 'relief', layout: {visibility: 'none'}, paint: {'raster-fade-duration': 0}},
+        {id: 'edge', type: 'line', source: 'w', paint: {'line-color': PAL[th()].edge, 'line-width': 0.6}},
+        {id: 'clouds', type: 'raster', source: 'clouds', layout: {visibility: 'none'}, paint: {'raster-fade-duration': 0}},
+        {id: 'glow', type: 'line', source: 'w', filter: ['==', ['get', 'id'], 'DEU'],
+          paint: {'line-color': PAL[th()].glow, 'line-width': 9, 'line-blur': 7, 'line-opacity': 0.8}}]}});
+  globe.touchZoomRotate.disableRotation();
+  globe.on('style.load', apply);
+  window.globe = globe;   // für Tests
+  globe.on('render', placeShade);
+  // Globus neben bzw. über das Bedienfeld rücken (wie im Hauptmenü neben die Länder-Kachel)
+  const pad = () => {
+    const r = $('panel').getBoundingClientRect(), mob = innerWidth <= 760 && innerHeight > 500;
+    globe.setPadding(mob ? {top: 50, bottom: innerHeight - r.top, left: 0, right: 0} : {top: 0, bottom: 0, left: 0, right: innerWidth - r.left});
+  };
+  pad(); padGlobe = pad;
+  new ResizeObserver(pad).observe($('panel'));
+  addEventListener('resize', () => { pad(); setTimeout(placeShade, 50); });
+  let spin = true, ph = 0;
+  const pause = () => { spin = false; };
+  for (const ev of ['mousedown', 'touchstart', 'wheel']) globe.getCanvas().addEventListener(ev, pause, {passive: true});
+  const loop = () => {
+    if (globe.getLayer('glow')) {
+      ph += 0.04; globe.setPaintProperty('glow', 'line-opacity', 0.55 + 0.35 * Math.sin(ph));
+      if (spin && !globe.isMoving() && !q.has('still')) { const c = globe.getCenter(); globe.setCenter([c.lng + 0.08, c.lat]); }
+    }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+  let hov = null;
+  globe.on('mousemove', 'land', e => {
+    const f = e.features[0]; if (hov !== f.id) { if (hov) globe.setFeatureState({source: 'w', id: hov}, {hover: false}); hov = f.id; globe.setFeatureState({source: 'w', id: hov}, {hover: true}); }
+    globe.getCanvas().style.cursor = 'pointer';
+  });
+  globe.on('mouseleave', 'land', () => { if (hov) globe.setFeatureState({source: 'w', id: hov}, {hover: false}); hov = null; globe.getCanvas().style.cursor = ''; });
+}
+
+// Sternenhimmel „Milchstraße“: übernommen vom experimental-Branch (Milchstraße, Farbtemperaturen, Funkeln, Sternschnuppen)
+function initSky() {
+  const cv = $('sky'), tw = $('twinkle'), calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let W = 0, H = 0, dpr = 1, twinkles = [], shoots = [], nextShoot = performance.now() + 2500, last = 0;
+  const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const gauss = R => { let u = 0; for (let i = 0; i < 4; i++) u += R(); return (u - 2) / 2; };
+  const TEMP = ['#9bb0ff', '#aabfff', '#cad7ff', '#e4e8ff', '#f8f7ff', '#f8f7ff', '#fff4ea', '#fff4ea', '#ffe4c4', '#ffd2a1', '#ffc078'];
+  function draw() {
+    const r = cv.getBoundingClientRect(); dpr = Math.min(devicePixelRatio || 1, 2);
+    if (!r.width || (r.width === W && r.height === H)) return;   // unsichtbar oder schon gezeichnet
+    W = r.width; H = r.height;
+    for (const c of [cv, tw]) { c.width = W * dpr; c.height = H * dpr; }
+    const x = cv.getContext('2d'), R = rng(7);
+    x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
+    const ang = -0.42, cx = W * 0.46, cy = H * 0.52, dx = Math.cos(ang), dy = Math.sin(ang), L = Math.hypot(W, H);
+    const band = (t, off) => [cx + dx * t - dy * off, cy + dy * t + dx * off];
+    x.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 260; i++) {
+      const t = (R() - .5) * L, off = gauss(R) * 70, [px, py] = band(t, off), core = Math.exp(-(((t + L * .08) / (L * .22)) ** 2));
+      const rad = 40 + R() * 120, g = x.createRadialGradient(px, py, 0, px, py, rad);
+      const col = R() < core * .7 ? '255,214,170' : R() < .5 ? '170,190,255' : '220,225,255';
+      g.addColorStop(0, `rgba(${col},${(0.018 + core * 0.03) * (0.6 + R())})`); g.addColorStop(1, `rgba(${col},0)`);
+      x.fillStyle = g; x.fillRect(px - rad, py - rad, rad * 2, rad * 2);
+    }
+    x.globalCompositeOperation = 'source-over';
+    for (let i = 0; i < 90; i++) {
+      const t = (R() - .5) * L * .8, off = gauss(R) * 18 + Math.sin(t / 90) * 14, [px, py] = band(t, off), rad = 18 + R() * 50;
+      const g = x.createRadialGradient(px, py, 0, px, py, rad);
+      g.addColorStop(0, `rgba(1,2,7,${0.25 + R() * 0.25})`); g.addColorStop(1, 'rgba(1,2,7,0)');
+      x.fillStyle = g; x.fillRect(px - rad, py - rad, rad * 2, rad * 2);
+    }
+    x.globalCompositeOperation = 'lighter';
+    const n = Math.round(W * H / 520);
+    for (let i = 0; i < n; i++) {
+      let px, py;
+      if (R() < .45) { const t = (R() - .5) * L, off = gauss(R) * 90; [px, py] = band(t, off); } else { px = R() * W; py = R() * H; }
+      const m = R() ** 6, rad = .25 + m * 1.6, a = .25 + m * .75 + R() * .2;
+      x.fillStyle = TEMP[R() * TEMP.length | 0]; x.globalAlpha = Math.min(1, a);
+      x.beginPath(); x.arc(px, py, rad, 0, 7); x.fill();
+    }
+    twinkles = [];
+    for (let i = 0; i < Math.round(W * H / 9000); i++) {
+      const px = R() * W, py = R() * H, c = TEMP[R() * TEMP.length | 0], big = R() < .12;
+      twinkles.push({x: px, y: py, c, r: .7 + R() * (big ? 1.4 : .7), ph: R() * 7, sp: .6 + R() * 1.8});
+      if (!big) continue;
+      x.globalAlpha = 1; const g = x.createRadialGradient(px, py, 0, px, py, 14);
+      g.addColorStop(0, c); g.addColorStop(.15, c + '55'); g.addColorStop(1, c + '00');
+      x.fillStyle = g; x.fillRect(px - 14, py - 14, 28, 28);
+      x.globalAlpha = .35; x.strokeStyle = c; x.lineWidth = .6;
+      x.beginPath(); x.moveTo(px - 16, py); x.lineTo(px + 16, py); x.moveTo(px, py - 16); x.lineTo(px, py + 16); x.stroke();
+    }
+    x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+  }
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (!document.body.classList.contains('milch') || now - last < 33) return;
+    last = now;
+    const x = tw.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
+    const s = now / 1000;
+    for (const p of twinkles) {
+      x.globalAlpha = .45 + .55 * (.5 + .5 * Math.sin(s * p.sp + p.ph)) ** 3;
+      x.fillStyle = p.c; x.beginPath(); x.arc(p.x, p.y, p.r, 0, 7); x.fill();
+    }
+    if (now > nextShoot) {
+      const a = .35 + Math.random() * .5;
+      shoots.push({x: W * (.1 + Math.random() * .8), y: H * Math.random() * .45, vx: Math.cos(a) * 14 * (Math.random() < .5 ? -1 : 1), vy: Math.sin(a) * 14, life: 0, max: 26 + Math.random() * 18});
+      nextShoot = now + 5000 + Math.random() * 9000;
+    }
+    x.lineCap = 'round';
+    for (const p of shoots) {
+      p.life++; p.x += p.vx; p.y += p.vy;
+      const k = p.life / p.max, al = Math.sin(Math.PI * k), g = x.createLinearGradient(p.x, p.y, p.x - p.vx * 9, p.y - p.vy * 9);
+      g.addColorStop(0, `rgba(255,255,255,${al})`); g.addColorStop(1, 'rgba(160,190,255,0)');
+      x.globalAlpha = 1; x.strokeStyle = g; x.lineWidth = 1.6; x.beginPath(); x.moveTo(p.x, p.y); x.lineTo(p.x - p.vx * 9, p.y - p.vy * 9); x.stroke();
+    }
+    shoots = shoots.filter(p => p.life < p.max);
+  }
+  draw(); skyDraw = draw;
+  let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(draw, 200); });
+  if (!calm()) requestAnimationFrame(frame);
+  else { const x = tw.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); for (const p of twinkles) { x.fillStyle = p.c; x.beginPath(); x.arc(p.x, p.y, p.r, 0, 7); x.fill(); } }
+}
+
+// Bedienfeld
+$('vars').innerHTML = VARS.map(v => `<button type="button" data-v="${v.id}"><span class="n">${v.n}</span><span><b>${v.name}</b><small>${v.d}</small></span></button>`).join('');
+$('vars').onclick = e => { const b = e.target.closest('button'); if (b) { S.v = b.dataset.v; apply(); } };
+$('theme').onclick = e => { const b = e.target.closest('button'); if (b) { S.theme = b.dataset.v; apply(); } };
+$('stars').onclick = e => { const b = e.target.closest('button'); if (b) { S.stars = b.dataset.v; apply(); } };
+$('tog').onclick = () => { const f = $('panel').classList.toggle('fold'); $('tog').setAttribute('aria-expanded', !f); };
+
+(async () => {
+  try {
+    const cat = await (await fetch('data/datasets.json?v=1.2.0-dev')).json();
+    active = [...new Set(cat.map(c => c.country))];
+    geo = (await (await fetch('data/geoguessr-coverage.json?v=1.2.0-dev')).json()).countries;
+  } catch (e) { console.error(e); }
+  apply(); initSky(); init();
+})();
+}
+</script>
+</body>
+</html>
