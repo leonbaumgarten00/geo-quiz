@@ -2,7 +2,7 @@
   {"id": "de-kreise", "country": "DEU", "countryName": "Deutschland", "level": "Landkreise & kreisfreie Städte",
    "groupLabel": "Bundesland",
    "en": {"countryName": "Germany", "level": "Districts & independent cities", "groupLabel": "State"},
-   "file": "data/de-kreise.json", "count": 400},
+   "file": "data/de-kreise.json", "facts": "data/facts/de-kreise.json", "count": 400},
   {"id": "de-laender", "country": "DEU", "countryName": "Deutschland", "level": "Bundesländer",
    "en": {"countryName": "Germany", "level": "States"},
    "file": "data/de-laender.json", "count": 16},
