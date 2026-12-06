@@ -6,6 +6,7 @@ meta.json: {id, title, attribution, dotMax?, merge?: {city: <type>, county: <typ
             countyPrefix: <Vorsatz für den Landkreis bei Namensgleichheit>}}
 """
 import json, sys, collections, os
+from innerpoint import inner_point   # Punkt im Gebiet (Schwerpunkt liegt bei Gebieten mit Loch außerhalb)
 regions_f, groups_f, outline_f, mask_f, border_f, out, meta_f = sys.argv[1:8]
 meta = json.load(open(meta_f))
 R = json.load(open(regions_f))["features"]
@@ -51,7 +52,7 @@ for f in sorted(R, key=lambda f: (f["properties"]["group"], f["properties"]["nam
     p = f["properties"]
     xs = [c[0] for r in rings(f["geometry"]) for c in r]; ys = [c[1] for r in rings(f["geometry"]) for c in r]
     regions.append({"id": p["id"], "name": p["name"], "type": p["type"], "group": p["group"],
-                    "area": round(p["AREA"] / 1e6, 1), "c": centroid(f["geometry"]),
+                    "area": round(p["AREA"] / 1e6, 1), "c": inner_point(f["geometry"], centroid(f["geometry"])),
                     "bbox": [round(min(xs), 4), round(min(ys), 4), round(max(xs), 4), round(max(ys), 4)]})
     if p.get("island"): regions[-1]["sup"] = p["island"]   # Obergruppe (z. B. Inselgruppe) als zweiter Filter
     feats.append({"type": "Feature", "properties": {"id": p["id"]}, "geometry": f["geometry"]})

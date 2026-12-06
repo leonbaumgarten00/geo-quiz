@@ -3,6 +3,7 @@
 Umriss, Maske und Staatsgrenze werden aus dem Kreis-Datensatz übernommen, damit beide Ebenen gleich aussehen.
 """
 import json, sys, os
+from innerpoint import inner_point   # Punkt im Gebiet (Schwerpunkt liegt bei Gebieten mit Loch außerhalb)
 laender, kreise_ds, out = sys.argv[1:4]
 L = json.load(open(laender)); K = json.load(open(kreise_ds))
 NAMES = {"01":"Schleswig-Holstein","02":"Hamburg","03":"Niedersachsen","04":"Bremen","05":"Nordrhein-Westfalen",
@@ -26,7 +27,7 @@ for f in sorted(L["features"], key=lambda f: f["properties"]["SN_L"]):
     cs = [c for poly in polys(g) for r in poly for c in r]
     xs = [c[0] for c in cs]; ys = [c[1] for c in cs]
     regions.append({"id": sn, "name": NAMES[sn], "type": "Stadtstaat" if sn in STADTSTAAT else "Flächenland",
-                    "group": "", "area": round(p["AREA"] / 1e6, 1), "c": centroid(g),
+                    "group": "", "area": round(p["AREA"] / 1e6, 1), "c": inner_point(g, centroid(g)),
                     "bbox": [round(min(xs), 4), round(min(ys), 4), round(max(xs), 4), round(max(ys), 4)]})
     feats.append({"type": "Feature", "properties": {"id": sn}, "geometry": g})
 data = {"id": "de-laender", "title": "Deutschland: Bundesländer",
