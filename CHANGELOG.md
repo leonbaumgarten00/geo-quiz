@@ -8,6 +8,11 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - Erst nach Leons Bestätigung wird `dev` in `main` übernommen, der Zusatz `-dev` entfernt und die Version als Tag `vX.Y.Z` markiert.
 - `main` ist die Version unter https://leonbaumgarten00.github.io/geo-quiz/.
 
+## 1.8.0 (in Arbeit auf dev)
+- Neu: Wiederholen mit verteiltem Wiederholen (Leitner-Stufen). Jede Antwort in jeder Runde wird je Ebene und Region gespeichert, für Auswählen und Eingeben gemeinsam. Falsch oder erst beim 3. Versuch: die Region ist heute wieder fällig. Beim 1. Versuch richtig: eine Stufe weiter, sie kommt erst nach 1, 3, 7, 14 und zuletzt 30 Tagen wieder. Beim 2. Versuch: eine Stufe zurück. Noch nicht fällige Regionen rücken nicht vor
+- Die Länder-Kachel zeigt, wie viele Regionen der aktuellen Auswahl (auch bei mehreren Gebieten) heute fällig sind, mit Knopf „Wiederholen“ und einem Balken sicher / im Lernen / neu. Die Länder-Chips tragen ein Abzeichen mit der Zahl fälliger Regionen, die Ebenen-Liste den Zusatz „· n fällig“
+- Nach einer Wiederholungsrunde geht es mit „Weiter wiederholen“ direkt mit dem weiter, was noch fällig ist. Wiederholungsrunden zählen nicht für Bestwerte
+
 ## 1.7.0 (in Arbeit auf dev)
 - Neu: Die Halterung des Tischglobus im Hauptmenü ist jetzt ein in Blender modelliertes, realistisch gerendertes 3D-Modell statt einer Zeichnung: Halbmeridian mit Gradteilung, Achsstifte mit Sechskantmuttern, geschwungener Tragarm, gedrechselte Säule und zweistufiger Sockel. Hell: Messing auf mattem Palisander, dunkel: Stahl auf nachtblauem Lack. Die Bilder (`docs/staender-hell.webp`, `docs/staender-dunkel.webp`) sitzen wie bisher genau an der Globusscheibe; das Modell entsteht mit `blender/globusstaender.py`
 
