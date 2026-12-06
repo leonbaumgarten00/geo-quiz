@@ -8,6 +8,9 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - Erst nach Leons Bestätigung wird `dev` in `main` übernommen, der Zusatz `-dev` entfernt und die Version als Tag `vX.Y.Z` markiert.
 - `main` ist die Version unter https://leonbaumgarten00.github.io/geo-quiz/.
 
+## 1.7.0 (in Arbeit auf dev)
+- Neu: Die Halterung des Tischglobus im Hauptmenü ist jetzt ein in Blender modelliertes, realistisch gerendertes 3D-Modell statt einer Zeichnung: Halbmeridian mit Gradteilung, Achsstifte mit Sechskantmuttern, geschwungener Tragarm, gedrechselte Säule und zweistufiger Sockel. Hell: Messing auf mattem Palisander, dunkel: Stahl auf nachtblauem Lack. Die Bilder (`docs/staender-hell.webp`, `docs/staender-dunkel.webp`) sitzen wie bisher genau an der Globusscheibe; das Modell entsteht mit `blender/globusstaender.py`
+
 ## 1.6.0 (in Arbeit auf dev)
 - Neu: Mehrfachauswahl beim Gebiet. Die Auswahl in der Spieleinstellungskachel ist jetzt eine aufklappbare Liste mit Haken, in der man beliebig viele Gruppen gleichzeitig wählen kann, z. B. Bayern und Baden-Württemberg für die Landkreise genau dieser beiden Bundesländer, oder mehrere Inselgruppen bzw. Provinzen bei Indonesien. Gilt für alle Länder und Ebenen mit Gebietsfilter. „Alle“ hebt die Einzelauswahl auf; Bestwerte werden je Kombination gespeichert, bisherige Bestwerte für einzelne Gebiete bleiben erhalten
 
