@@ -8,6 +8,9 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - Erst nach Leons Bestätigung wird `dev` in `main` übernommen, der Zusatz `-dev` entfernt und die Version als Tag `vX.Y.Z` markiert.
 - `main` ist die Version unter https://leonbaumgarten00.github.io/geo-quiz/.
 
+## 1.6.0 (in Arbeit auf dev)
+- Neu: Mehrfachauswahl beim Gebiet. Die Auswahl in der Spieleinstellungskachel ist jetzt eine aufklappbare Liste mit Haken, in der man beliebig viele Gruppen gleichzeitig wählen kann, z. B. Bayern und Baden-Württemberg für die Landkreise genau dieser beiden Bundesländer, oder mehrere Inselgruppen bzw. Provinzen bei Indonesien. Gilt für alle Länder und Ebenen mit Gebietsfilter. „Alle“ hebt die Einzelauswahl auf; Bestwerte werden je Kombination gespeichert, bisherige Bestwerte für einzelne Gebiete bleiben erhalten
+
 ## 1.5.4 (in Arbeit auf dev)
 - Fehlerbehebung: Bei 40 Gebieten lag der gespeicherte Mittelpunkt außerhalb des Gebiets, vor allem bei Landkreisen rund um eine gleichnamige kreisfreie Stadt (z. B. Bamberg, Passau, Regensburg) und bei Brandenburg (Punkt lag in Berlin), außerdem einige Gebiete in Indonesien, auf den Philippinen, Salta und Tabasco. Beim Eingeben zeigte der Pfeil des Eingabefelds dadurch auf das falsche Gebiet. Diese Gebiete haben jetzt einen Punkt in ihrem Inneren (größter Abstand zum Rand)
 - Bauskripte: neues `scripts/innerpoint.py`, das alle Bauskripte nutzen; `scripts/fix_points.py` korrigiert vorhandene Datensätze
