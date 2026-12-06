@@ -8,6 +8,10 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - Erst nach Leons Bestätigung wird `dev` in `main` übernommen, der Zusatz `-dev` entfernt und die Version als Tag `vX.Y.Z` markiert.
 - `main` ist die Version unter https://leonbaumgarten00.github.io/geo-quiz/.
 
+## 1.10.0 (in Arbeit auf dev)
+- Neu: Einstellung „Regionsgrenzen ausblenden (Straßenkarte)“. Die Grenzen und Klickpunkte der Regionen sind unsichtbar, die Region findet man nur über Städte, Flüsse und Straßen wie in GeoGuessr. Die Flächen bleiben unsichtbar anklickbar, der Hover-Hinweis entfällt (er würde den Umriss verraten). Nach der Antwort erscheint die Region mit Farbe und Umriss, ein falsch geklicktes Gebiet leuchtet wie gewohnt rot auf. Im schweren Modus verschwindet sie danach wieder
+- Bei der leeren Karte ist die Option ausgegraut, weil die Gebiete dort nur durch ihre Grenzen sichtbar sind
+
 ## 1.9.0 (in Arbeit auf dev)
 - Neu: Fun-Facts als Eselsbrücke. Nach jeder Region (richtig getroffen oder Lösung gezeigt, in beiden Spielmodi) und beim Antippen in „Karte erkunden“ erscheint eine Kachel mit einem kurzen Fakt zur Region und einem Link zur Quelle. Desktop: unten links; Handy: unten über die Breite, per Tippen auf den Kopf einklappbar. Abschaltbar in den Einstellungen („Fun-Fact nach jeder Antwort zeigen“)
 - Fakten liegen je Ebene in `docs/data/facts/<ebene>.json` (Verweis über `facts` in `datasets.json`), getrennt von `app.js`
