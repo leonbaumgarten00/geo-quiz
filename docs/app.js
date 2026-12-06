@@ -29,13 +29,55 @@ const ROAD_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const atlasStyle = () => ({version: 8, sources: {}, layers: [{id: 'sea', type: 'background', paint: {'background-color': PAL[theme()].sea}}]});
 // Ebenen der Straßenkarte, die für das Quiz nichts bringen, aber Leistung kosten (Gebäude, POIs, Relief …)
 const DROP = /^(building|poi_|road_one_way|aeroway|airport|landuse_(pitch|track|cemetery|hospital|school)|park_outline|natural_earth|.*hatching|road_area_pattern|highway-name-(path|minor)|highway-shield-us|road_shield_us|water_name|tunnel_(path|service|minor))/;
-const APP_VERSION = '1.2.0';   // siehe CHANGELOG.md; Entwicklungsstände auf dev mit Zusatz „-dev“
+const APP_VERSION = '1.11.1';   // siehe CHANGELOG.md; Entwicklungsstände auf dev mit Zusatz „-dev“
 const V = APP_VERSION;             // Cache-Busting für Datendateien
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
-const OPTS = [['labels', 'optLabels'], ['merge', 'optMerge'], ['dots', 'optDots'], ['states', 'optStates'], ['grp', 'optGrp'], ['hard', 'optHard'], ['sound', 'optSound']];
+const OPTS = [['labels', 'optLabels'], ['merge', 'optMerge'], ['dots', 'optDots'], ['states', 'optStates'], ['grp', 'optGrp'], ['hard', 'optHard'], ['sound', 'optSound'], ['facts', 'optFacts'], ['noBorders', 'optNoBorders']];
+
+// ---------- Wiederholen: verteiltes Wiederholen mit Leitner-Stufen ----------
+// Je Ebene in localStorage unter gq.srs.<Ebene>: {Region-ID: [Stufe, fällig am Tag]}, gilt für beide Spielmodi.
+// Jede Antwort jeder Runde zählt: beim 1. Versuch richtig und fällig = eine Stufe weiter (Abstand SRS_DAYS),
+// beim 2. Versuch = eine Stufe zurück (mind. 1), beim 3. Versuch oder nicht gefunden = Stufe 0 (heute wieder fällig).
+// Noch nicht fällige Regionen rücken nicht vor (sonst würde tägliches Durchspielen die Abstände aufblähen).
+const SRS_DAYS = [0, 1, 3, 7, 14, 30], SRS_SURE = 3;   // ab Stufe 3 (7 Tage) gilt eine Region als sicher
+const today = () => { const d = new Date(); return Math.floor((d - d.getTimezoneOffset() * 6e4) / 864e5); };   // Tag nach Ortszeit
+const srsKey = id => 'gq.srs.' + id;
+let srs = {};   // Fortschritt der geladenen Ebene
+function srsMark(id, cls) {
+  if (!ds) return;
+  const e = srs[id], d = today(), top = SRS_DAYS.length - 1;
+  let b;
+  if (cls === 'ok1') { if (e && e[1] > d) return; b = e ? Math.min(e[0] + 1, top) : 1; }
+  else if (cls === 'ok2') b = Math.max(1, (e ? e[0] : 1) - 1);
+  else b = 0;
+  srs[id] = [b, d + SRS_DAYS[b]];
+  store.set(srsKey(ds.id), srs);
+}
+// Fällige Regionen einer Ebene ohne sie zu laden (für die Länder-Chips und die Ebenen-Liste)
+const dueIn = dsId => { const d = today(); return Object.values(store.get(srsKey(dsId)) || {}).filter(e => e[1] <= d).length; };
+const dueIds = () => { const d = today(); return regions.filter(r => inSel(r, grpSel) && srs[r.id] && srs[r.id][1] <= d).map(r => r.id); };
+function renderSrs() {
+  if (!ds) return;
+  const d = today(), sel = regions.filter(r => inSel(r, grpSel));
+  let due = 0, sure = 0, learn = 0, tom = 0;
+  for (const r of sel) {
+    const e = srs[r.id]; if (!e) continue;
+    if (e[1] <= d) due++; else if (e[1] === d + 1) tom++;
+    if (e[0] >= SRS_SURE) sure++; else learn++;
+  }
+  const fresh = sel.length - sure - learn, other = grpSel === '*' ? 0 : regions.filter(r => !inSel(r, grpSel) && srs[r.id] && srs[r.id][1] <= d).length;
+  $('srs').classList.toggle('due', due > 0);
+  $('srsDue').textContent = due; $('bReview').disabled = !due;
+  const pct = n => (100 * n / Math.max(sel.length, 1)).toFixed(2) + '%';
+  $('srsBar').innerHTML = sure + learn ? `<i style="width:${pct(sure)};background:${COLORS.ok1}"></i><i style="width:${pct(learn)};background:${COLORS.ok2}"></i>` : '';
+  const k = (n, c, l) => `<span class="k" style="--c:${c}"><b>${n}</b> ${esc(t(l))}</span>`;
+  $('srsTxt').innerHTML = !(sure + learn) ? esc(t('srsEmpty'))
+    : k(sure, COLORS.ok1, 'srsSure') + k(learn, COLORS.ok2, 'srsLearn') + k(fresh, 'var(--line2)', 'srsNew') +
+      '<br>' + esc([!due && t('srsNone'), tom && t('srsTomorrow', {n: tom}), other && t('srsElse', {n: other})].filter(Boolean).join(' '));
+}
 
 let countries = [], catalog = [], ds = null, dsMeta = null, map = null, ready = false, styleReady = false, country = null;
 let regions = [], byId = new Map(), members = new Map(), canon = new Map(), rawById = new Map();
@@ -80,10 +122,14 @@ async function init() {
   try { geoCountries = (await (await fetch('data/geoguessr-coverage.json?v=' + V)).json()).countries; } catch (e) { console.error(e); }
   initGlobe(countries);
   // Kein Land vorgewählt: der Globus dreht sich, bis jemand ein Land anklickt
-  globe.jumpTo({center: [-15, 30], zoom: gz(1.6)});
+  globe.jumpTo({center: [-15, 30], zoom: homeZoom(30)});
 }
 function renderChips() {
-  $('chips').innerHTML = countries.map(id => `<button class="chip" type="button" data-c="${esc(id)}">${esc(dsT(catalog.find(c => c.country === id), 'countryName'))}</button>`).join('');
+  // Abzeichen am Land: so viele Regionen sind heute zum Wiederholen fällig (alle Ebenen zusammen)
+  $('chips').innerHTML = countries.map(id => {
+    const n = catalog.filter(c => c.country === id).reduce((a, c) => a + dueIn(c.id), 0);
+    return `<button class="chip" type="button" data-c="${esc(id)}">${esc(dsT(catalog.find(c => c.country === id), 'countryName'))}${n ? `<span class="due" title="${esc(t('chipDue', {n}))}" aria-label="${esc(t('chipDue', {n}))}">${n}</span>` : ''}</button>`;
+  }).join('');
 }
 // Alle Texte in der gewählten Sprache setzen (beim Start und beim Umschalten)
 function applyLang() {
@@ -97,15 +143,14 @@ function applyLang() {
   if (country) renderCountry(); else dsLabels();
   if (ds) showModeHint();
   renderInfo();
-  if (ds) { const all = $('selGroup').querySelector('option[value="*"]'); if (all) all.textContent = t('all', {n: regions.length}); showBest(); }
+  if (ds) { renderGroups(grpSel); showBest(); renderSrs(); }
   if (g.ask) $('askName').textContent = t(g.ask);
   if (g.result) renderResult();
+  if (factId && !$('fact').hidden) showFact(factId, factCls);
 }
 
 // ---------- Hauptmenü: Globus ----------
 let globe = null, spin = true, spinT = 0, globeActive = [], geoCountries = [], infoId = null;
-// Zoomstufe an die Größe des Globus-Bereichs anpassen (Bezug: 900 px), damit er auf dem Handy ganz sichtbar bleibt
-const gz = z => { const el = $('globe'); return Math.max(0, z + Math.log2(Math.min(el.clientWidth, el.clientHeight) / 900)); };
 // Drei Stufen: spielbar (Akzentfarbe), kommt in GeoGuessr vor (helles Land), sonst (gedämpft)
 function landColor(active) {
   const c = PAL[theme()], hov = ['boolean', ['feature-state', 'hover'], false];
@@ -135,43 +180,94 @@ function renderInfo() {
 // Darstellung gewechselt (Einstellung oder System): Globus umfärben, Karte mit neuen Farben neu aufbauen
 addEventListener('themechange', () => {
   COLORS = FEED[theme()];
-  if (globe && globe.isStyleLoaded()) {
+  if (globe && globe.getLayer('glow')) {
     const c = PAL[theme()];
     globe.setPaintProperty('ocean', 'background-color', c.ocean);
     globe.setPaintProperty('land', 'fill-color', landColor(globeActive));
     globe.setPaintProperty('edge', 'line-color', c.edge);
     globe.setPaintProperty('glow', 'line-color', c.glow);
+    globe.setPaintProperty('sea', 'raster-opacity', RELIEF_OP[theme()].sea);
+    globe.setPaintProperty('relief', 'raster-opacity', RELIEF_OP[theme()].relief);
   }
   if (map) { ready = false; styleReady = false; map.setMaxBounds(null); map.setStyle(styleUrl()); }
 });
+// Relief (Gebirge schattiert) und Meerestiefen: durchsichtige Rasterkacheln aus docs/globe (scripts/build_globe_tiles.py),
+// legen nur Licht und Schatten über die Farben. tileSize 128 = doppelte Auflösung, sonst wirkt das Relief verwaschen
+const RELIEF_OP = {light: {relief: 0.72, sea: 0.85}, dark: {relief: 1, sea: 0.8}};
+const globeTiles = n => ({type: 'raster', tiles: [location.href.replace(/[^/]*([?#].*)?$/, '') + `globe/${n}/{z}/{x}/{y}.webp?v=1`],
+  tileSize: 128, maxzoom: 3, attribution: n === 'relief' ? 'Relief: Mapzen Terrain (AWS Open Data)' : undefined});
+// Tischglobus: Erdachse um 23,4° geneigt (Kartendrehung), Halterung aus Meridianring, Achse und Fuß als SVG über der Karte.
+// Wie bei einem echten Globus dreht man ihn vor allem um die Achse; nach oben/unten kippen nur begrenzt
+const TILT = 23.4, LAT_MIN = -25, LAT_MAX = 35;
+// Zoomstufe, bei der der Globus den Radius homeR (Pixel) hat (Formel wie MapLibre: Radius = 512·2^z / (2π·cos Breite))
+let homeR = 200;
+const homeZoom = lat => Math.log2(homeR * 1.04 * 2 * Math.PI * Math.cos(Math.min(LAT_MAX, Math.max(LAT_MIN, lat)) * Math.PI / 180) / 512);
+// Halterung als gerendertes Bild aus Blender (blender/globusstaender.py): Halbmeridian mit Gradteilung, Achsstifte mit
+// Muttern, Spiral-Tragarm, gedrechselter Fuß. Bildausschnitt wie bisher in Globusradien = 100 (-150…150 × -150…200),
+// Globusmittelpunkt bei (150|150). Hell: Messing auf Nussholz, dunkel: Stahl auf nachtblauem Lack
+const STAND_HTML = `<img class="st-l" src="staender-hell.webp?v=${V}" alt="" decoding="async"><img class="st-d" src="staender-dunkel.webp?v=${V}" alt="" decoding="async">`;
 function initGlobe(active) {
-  globe = new maplibregl.Map({container: 'globe', center: [10, 30], zoom: 1.4, minZoom: 0, maxZoom: 5,
+  globe = new maplibregl.Map({container: 'globe', center: [10, 30], zoom: 1.4, bearing: -TILT, minZoom: -2, maxZoom: 5,
+    // kippen nur begrenzt (Globus steckt in der Halterung), gilt für Ziehen und Kamerafahrten
+    transformConstrain: (c, z) => ({center: new maplibregl.LngLat(c.lng, Math.min(LAT_MAX, Math.max(LAT_MIN, c.lat))).wrap(), zoom: Math.min(5, Math.max(-2, z))}),
     attributionControl: {compact: true, customAttribution: 'Natural Earth'}, dragRotate: false, touchPitch: false,
     style: {version: 8, projection: {type: 'globe'},
       // Atmosphärenschimmer um den Globus, er schwebt vor dem Sternenhimmel (#globe in index.html)
       sky: {'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 4, 0.8, 6, 0]},
-      sources: {w: {type: 'geojson', data: 'data/world.json?v=' + V, promoteId: 'id'}},
+      sources: {w: {type: 'geojson', data: 'data/world.json?v=' + V, promoteId: 'id'}, sea: globeTiles('sea'), relief: globeTiles('relief')},
       layers: [
         {id: 'ocean', type: 'background', paint: {'background-color': PAL[theme()].ocean}},
+        {id: 'sea', type: 'raster', source: 'sea', paint: {'raster-opacity': RELIEF_OP[theme()].sea, 'raster-fade-duration': 0}},
         {id: 'land', type: 'fill', source: 'w', paint: {'fill-color': landColor(active)}},
-        {id: 'edge', type: 'line', source: 'w', paint: {'line-color': PAL[theme()].edge, 'line-width': 0.6}},
+        {id: 'relief', type: 'raster', source: 'relief', paint: {'raster-opacity': RELIEF_OP[theme()].relief, 'raster-fade-duration': 0}},
+        {id: 'edge', type: 'line', source: 'w', paint: {'line-color': PAL[theme()].edge, 'line-width': 0.6, 'line-opacity': 0.75}},
         {id: 'glow', type: 'line', source: 'w', filter: ['==', ['get', 'id'], country || ''],
           paint: {'line-color': PAL[theme()].glow, 'line-width': 9, 'line-blur': 7, 'line-opacity': 0.8}}]}});
   globeActive = active;
   globe.on('load', () => glowOn(country));
   globe.touchZoomRotate.disableRotation();
+  // Halterung an Lage und Größe der Globusscheibe anpassen (Mittelpunkt + größter Abstand projizierter Randpunkte)
+  const stand = document.createElement('div'); stand.id = 'stand'; stand.innerHTML = STAND_HTML;
+  $('globe').appendChild(stand);
+  const dest = (lng, lat, deg) => {
+    const p1 = lat * Math.PI / 180, d = deg * Math.PI / 180;
+    const p2 = Math.asin(Math.sin(p1) * Math.cos(d));
+    return [lng + Math.atan2(Math.sin(d) * Math.cos(p1), Math.cos(d) - Math.sin(p1) * Math.sin(p2)) * 180 / Math.PI, p2 * 180 / Math.PI];
+  };
+  // Lage der Globusscheibe auf dem Bildschirm: MapLibre meldet auch für Klicks ins All daneben ein Land
+  // (Punkt wird auf den Horizont abgebildet), darum zählen Klick und Hover nur auf der Scheibe
+  let disc = null;
+  const onDisc = p => !disc || Math.hypot(p.x - disc.x, p.y - disc.y) <= disc.r;
+  const place = () => {
+    const c = globe.getCenter(), p0 = globe.project(c);
+    let r = 0;
+    for (let a = 60; a <= 90; a += 1.5) { const q = globe.project(dest(c.lng, c.lat, a)); r = Math.max(r, Math.hypot(q.x - p0.x, q.y - p0.y)); }
+    const k = r / 100;
+    stand.style.transform = `translate(${p0.x - 150 * k}px,${p0.y - 150 * k}px) scale(${k})`;
+    disc = {x: p0.x, y: p0.y, r};
+  };
+  globe.on('render', place);
   // Platz für die große Überschrift oben lassen
   // Platz für Überschrift (oben) und schwebende Länder-Kachel (rechts, nur auf breiten Bildschirmen) lassen
   const pad = () => {
-    const h = document.querySelector('.htitle').offsetHeight, card = document.querySelector('.hcard');
-    // Handy hochkant: Kachel liegt als Blatt unten, der Globus bleibt darüber frei
-    if (SHEET.matches) { const ht = document.querySelector('.htitle'); if (h) globe.setPadding({top: ht.offsetTop + h, left: 0, right: 0, bottom: Math.min(card.offsetHeight, innerHeight / 2)}); return; }
-    const right = getComputedStyle(card).position === 'absolute' ? card.offsetWidth + 24 : 0;
-    if (h) globe.setPadding({top: h, left: 0, right, bottom: 0});
+    const ht = document.querySelector('.htitle'), card = document.querySelector('.hcard'), el = $('globe');
+    const h = ht.offsetHeight, H = el.clientHeight, W = el.clientWidth;
+    if (!h) return;
+    // Freier Bereich: unter der Überschrift, über dem Blatt (Handy hochkant) bzw. links neben der Kachel
+    const top = ht.offsetTop + h, bottom = SHEET.matches ? H - Math.min(card.offsetHeight, H / 2) : H;
+    const right = !SHEET.matches && getComputedStyle(card).position === 'absolute' ? card.offsetWidth + 24 : 0;
+    // Tischglobus samt Halterung ist etwa 3,2 Radien hoch (Achse oben 1,27 R, Fuß unten 1,9 R) und 2,5 Radien breit
+    homeR = Math.max(40, Math.min((bottom - top - 16) / 3.25, (W - right - 24) / 2.6, 420));
+    const cy = top + 8 + 1.3 * homeR;
+    const p = {top: Math.round(Math.max(0, 2 * cy - H)), left: 0, right, bottom: Math.round(Math.max(0, H - 2 * cy))}, q = globe.getPadding();   // Mittelpunkt auf Höhe cy
+    if (p.top === q.top && p.bottom === q.bottom && p.right === q.right) return;
+    // setPadding/setZoom würden eine laufende Kamerafahrt (Land gewählt) abbrechen: dann danach anpassen
+    if (globe.isMoving()) { globe.once('moveend', pad); return; }
+    globe.jumpTo({padding: p, zoom: homeZoom(globe.getCenter().lat)});
   };
   pad(); addEventListener('resize', pad); padGlobe = pad;
   // Auf dem Handy ändern ein-/ausklappbare Kacheln ihre Größe: Abstand dann neu berechnen
-  const ro = new ResizeObserver(() => { if (MOB.matches) pad(); });
+  const ro = new ResizeObserver(() => pad());
   ro.observe(document.querySelector('.htitle')); ro.observe(document.querySelector('.hcard'));
   // Globus drehen klappt die Länder-Kachel auf dem Handy ein, damit man mehr sieht
   globe.on('dragstart', () => { if (MOB.matches) foldSheet(true); });
@@ -179,8 +275,9 @@ function initGlobe(active) {
   // Leuchten pulsieren lassen und langsam drehen, bis jemand den Globus anfasst
   let ph = 0;
   const loop = () => {
-    if (!$('home').hidden && globe.isStyleLoaded()) {
-      ph += 0.04; globe.setPaintProperty('glow', 'line-opacity', 0.55 + 0.35 * Math.sin(ph));
+    if (!$('home').hidden && globe.getLayer('glow')) {
+      // nur pulsieren, wenn ein Land gewählt ist: sonst zeichnet der Globus ohne Grund jedes Bild neu (Akku)
+      if (country) { ph += 0.04; globe.setPaintProperty('glow', 'line-opacity', 0.55 + 0.35 * Math.sin(ph)); }
       if (spin && !globe.isMoving()) { const c = globe.getCenter(); globe.setCenter([c.lng + 0.08, c.lat]); }
     }
     requestAnimationFrame(loop);
@@ -189,15 +286,18 @@ function initGlobe(active) {
   const pause = () => { spin = false; clearTimeout(spinT); };
   for (const ev of ['mousedown', 'touchstart', 'wheel']) globe.getCanvas().addEventListener(ev, pause, {passive: true});
   let hov = null;
+  const unhover = () => { if (hov) globe.setFeatureState({source: 'w', id: hov}, {hover: false}); hov = null; $('gtip').style.display = 'none'; globe.getCanvas().style.cursor = ''; };
   globe.on('mousemove', 'land', e => {
+    if (!onDisc(e.point)) { unhover(); return; }
     const f = e.features[0]; if (hov !== f.id) { if (hov) globe.setFeatureState({source: 'w', id: hov}, {hover: false}); hov = f.id; globe.setFeatureState({source: 'w', id: hov}, {hover: true}); }
     const tip = $('gtip'), ok = active.includes(f.id);
     tip.textContent = ok ? countryName(f.properties) : t('notAvail', {name: countryName(f.properties)}); tip.style.display = 'block';
     tip.style.left = e.point.x + 14 + 'px'; tip.style.top = e.point.y + 10 + 'px';
     globe.getCanvas().style.cursor = 'pointer';
   });
-  globe.on('mouseleave', 'land', () => { if (hov) globe.setFeatureState({source: 'w', id: hov}, {hover: false}); hov = null; $('gtip').style.display = 'none'; globe.getCanvas().style.cursor = ''; });
+  globe.on('mouseleave', 'land', unhover);
   globe.on('click', 'land', e => {
+    if (!onDisc(e.point)) return;
     const f = e.features[0];
     if (active.includes(f.id)) selectCountry(f.id, true);
     else { spin = false; showInfo({...f.properties}); globe.easeTo({center: e.lngLat, duration: 900}); }
@@ -207,10 +307,10 @@ function renderCountry() {
   const list = catalog.filter(c => c.country === country), cur = $('selDs').value;
   $('pickName').textContent = dsT(list[0], 'countryName');
   // Spezialebenen (über Verwaltungsgrenzen hinaus, z. B. Vorwahlbereiche) mit ★ und eigener Farbe
-  $('selDs').innerHTML = list.map(c => `<option value="${esc(c.id)}"${c.special ? ' class="sp"' : ''}>${c.special ? '★ ' : ''}${esc(dsT(c, 'level'))} (${c.count})</option>`).join('');
+  $('selDs').innerHTML = list.map(c => `<option value="${esc(c.id)}"${c.special ? ' class="sp"' : ''}>${c.special ? '★ ' : ''}${esc(dsT(c, 'level'))} (${c.count})${(n => n ? ' · ' + esc(t('dueOpt', {n})) : '')(dueIn(c.id))}</option>`).join('');
   if (cur && list.some(c => c.id === cur)) $('selDs').value = cur;
   markSpecial();
-  if (dsMeta) { $('dsTitle').textContent = dsT(dsMeta, 'countryName'); $('grpLabel').textContent = dsT(dsMeta, 'groupLabel') || t('area'); }
+  if (dsMeta) { $('dsTitle').textContent = dsT(dsMeta, 'countryName') + (g.review && g.mode === 'play' ? ' · ' + t('reviewTag') : ''); $('grpLabel').textContent = (!dsMeta.sups && dsT(dsMeta, 'groupLabel')) || t('area'); /* mit Obergruppen neutral „Gebiet“ */ }
   dsLabels();
 }
 function markSpecial() {
@@ -231,19 +331,32 @@ async function selectCountry(id, fly, dsId) {
   if (dsId) $('selDs').value = dsId;
   $('pick').hidden = false; foldSheet(false);
   await loadDs($('selDs').value);
-  if (fly) { spin = false; const b = ds.bounds; globe.flyTo({center: [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], zoom: gz(1.6), duration: 1600}); }
+  if (country !== id || !ds) return;   // inzwischen ein anderes Land gewählt
+  if (fly) { spin = false; const b = ds.bounds; globe.flyTo({center: [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], zoom: homeZoom((b[1] + b[3]) / 2), duration: 1600}); }
 }
 function showHome() {
   if (g.mode === 'play') { g.mode = 'paused'; clearInterval(g.timer); }
-  endRound(); stopHint(); $('result').hidden = true; $('home').hidden = false; showBest();
+  endRound(); stopHint(); hideFact(); $('result').hidden = true; $('home').hidden = false; showBest();
+  renderChips(); if (country) renderCountry(); renderSrs();   // Fälligkeiten haben sich in der Runde geändert
   globe.resize();
 }
 
 // ---------- Datensatz ----------
+// Ladevorgänge zählen: nur der zuletzt gestartete gilt (schnell nacheinander gewählte Länder/Ebenen),
+// und solange geladen wird, startet kein Spiel mit dem alten oder noch fehlenden Datensatz
+let loadSeq = 0, loading = false;
+function setLoading(on) { loading = on; for (const b of $('pick').querySelectorAll('.row .btn')) b.disabled = on; }
 async function loadDs(id) {
-  if (ds && ds.id === id) { rebuild(); return; }
-  dsMeta = catalog.find(c => c.id === id);
-  ds = await (await fetch(dsMeta.file + '?v=' + V)).json();
+  const seq = ++loadSeq;
+  if (ds && ds.id === id) { setLoading(false); rebuild(); return; }
+  setLoading(true);
+  const meta = catalog.find(c => c.id === id);
+  let data;
+  try { data = await (await fetch(meta.file + '?v=' + V)).json(); }
+  finally { if (seq === loadSeq) setLoading(false); }
+  if (seq !== loadSeq) return;
+  dsMeta = meta; ds = data; srs = store.get(srsKey(ds.id)) || {}; facts = {};
+  if (meta.facts) loadFacts(meta, seq);
   rawById = new Map(ds.regions.map(r => [r.id, r]));
   renderCountry(); showModeHint();
   $('optMerge').closest('label').hidden = !(ds.merge && ds.merge.length);
@@ -372,7 +485,17 @@ function addLayers() {
 function firstSymbolLayer() { const l = map.getStyle().layers.find(l => l.type === 'symbol'); return l && l.id; }
 function applyOptions() {
   $('optLabels').closest('label').hidden = $('optStyle').value !== 'road';
+  // Grenzen ausblenden geht nur auf der Straßenkarte (auf der leeren Karte wären die Gebiete sonst unsichtbar)
+  $('optNoBorders').disabled = $('optStyle').value !== 'road';
   if (!ready) return;
+  // Ohne Grenzen: Umriss und Punkt nur für beantwortete, falsch geklickte oder gefragte Gebiete zeigen
+  const shown = ['any', ['boolean', ['feature-state', 'wrong'], false], ['boolean', ['feature-state', 'blink'], false], ['boolean', ['feature-state', 'cur'], false],
+    ['match', ['coalesce', ['feature-state', 's'], 'todo'], ['ok1', 'ok2', 'ok3', 'fail'], true, false]];
+  const nb = noBorders();
+  map.setPaintProperty('k-line', 'line-opacity', nb ? ['case', shown, 1, 0] : 1);
+  const dotOp = ['match', ['coalesce', ['feature-state', 's'], 'todo'], 'off', 0, nb ? ['case', shown, 1, 0] : 1];
+  map.setPaintProperty('d-circle', 'circle-opacity', dotOp); map.setPaintProperty('d-circle', 'circle-stroke-opacity', dotOp);
+  if (nb && hovered) setFlag(hovered, 'hover', false);
   const vis = on => on ? 'visible' : 'none';
   map.setLayoutProperty('l-line', 'visibility', vis($('optStates').checked));
   map.setLayoutProperty('d-circle', 'visibility', vis($('optDots').checked));
@@ -388,6 +511,8 @@ function updateDots() {
   const hidden = [...canon].filter(([raw, c]) => raw !== c).map(([raw]) => raw);
   map.setFilter('d-circle', ['all', ['<', ['get', 'area'], maxArea], ['!', ['in', ['get', 'id'], ['literal', hidden]]]]);
 }
+// Regionsgrenzen ausgeblendet: nur mit Straßenkarte wirksam
+const noBorders = () => $('optNoBorders').checked && $('optStyle').value === 'road';
 const dotMax = () => ds.dotMax || 250;   // Gebiete unter dieser Fläche (km²) bekommen einen Klickpunkt
 function setFS(raw, obj) { if (!ready) return; map.setFeatureState({source: 'kreise', id: raw}, obj); if (rawById.get(raw).area < dotMax()) map.setFeatureState({source: 'dots', id: raw}, obj); }
 function setCls(id, s) { for (const m of members.get(id)) { state.set(m, s); setFS(m, {s}); } }
@@ -410,19 +535,55 @@ function rebuild(keepGroup) {
   }
   for (const r of ds.regions) { const c = canon.get(r.id); if (!members.has(c)) members.set(c, []); members.get(c).push(r.id); }
   byId = new Map(regions.map(r => [r.id, r]));
-  const groups = [...new Set(regions.map(r => r.group))].sort((a, b) => a.localeCompare(b, 'de'));
-  const count = gr => regions.filter(r => r.group === gr).length;
-  const prev = keepGroup || $('selGroup').value;
-  $('selGroup').innerHTML = `<option value="*">${esc(t('all', {n: regions.length}))}</option>` +
-    groups.map(gr => `<option value="${esc(gr)}">${esc(gr)} (${count(gr)})</option>`).join('');
-  if (prev && [...$('selGroup').options].some(o => o.value === prev)) $('selGroup').value = prev;
-  $('selGroup').closest('label').hidden = groups.length < 2;   // z. B. Bundesländer: keine Unterteilung
-  const s = $('selGroup').value;
+  renderGroups(keepGroup || grpSel);
+  const s = grpSel;
   g.mode = 'idle'; clearInterval(g.timer);
-  g.scope = regions.filter(r => s === '*' || r.group === s).map(r => r.id); g.scopeSet = new Set(g.scope); g.res = {};
-  stopHint(); paint(); fit(); showBest(); updateDots();
+  g.scope = regions.filter(r => inSel(r, s)).map(r => r.id); g.scopeSet = new Set(g.scope); g.res = {};
+  stopHint(); paint(); fit(); showBest(); updateDots(); renderSrs();
 }
-const bestKey = () => `gq.best.${ds.id}.${$('selGroup').value}${$('optMerge').checked ? '.m' : ''}${$('optHard').checked ? '.h' : ''}${gameMode() === 'type' ? '.t' : ''}`;
+// Auswahl „Gebiet“: alle ('*') oder beliebig viele Gruppen (z. B. Bayern + Baden-Württemberg) und Obergruppen
+// (z. B. Inselgruppe, Wert mit Präfix „§“), mehrere Werte mit „|“ verbunden. Ein einzelner Wert entspricht der
+// früheren Einfachauswahl, gespeicherte Auswahl und Bestwerte bleiben also gültig.
+// Obergruppen stehen in datasets.json unter sups (Reihenfolge, off = in GeoGuessr kaum vertreten) und je Gebiet unter r.sup.
+let grpSel = '*', grpOpts = [];
+const inPart = (r, p) => r.group === p || (p[0] === '§' && r.sup === p.slice(1));
+const inSel = (r, s) => s === '*' || s.split('|').some(p => inPart(r, p));
+function renderGroups(prev) {
+  const groups = [...new Set(regions.map(r => r.group))].sort((a, b) => a.localeCompare(b, 'de'));
+  const count = s => regions.filter(r => inSel(r, s)).length;
+  const sups = (dsMeta.sups || []).filter(x => regions.some(r => r.sup === x.name));
+  grpOpts = [...sups.map(x => '§' + x.name), ...groups];
+  // Auswahl übernehmen, soweit es die Werte noch gibt; Reihenfolge wie in der Liste (fester Schlüssel für Bestwerte)
+  const want = new Set(String(prev || '*').split('|'));
+  grpSel = grpOpts.filter(v => want.has(v)).join('|') || '*';
+  const on = new Set(grpSel.split('|'));
+  const opt = (v, label, extra = '') => `<label><input type="checkbox" value="${esc(v)}"${on.has(v) ? ' checked' : ''}><span>${esc(label)}${extra}</span><span class="n">${count(v)}</span></label>`;
+  let html = `<label class="all"><input type="checkbox" value="*"${grpSel === '*' ? ' checked' : ''}><span>${esc(t('all', {n: regions.length}).replace(/\s*\(\d+\)$/, ''))}</span><span class="n">${regions.length}</span></label>`;
+  if (sups.length) {
+    html += `<div class="mhd">${esc(dsT(dsMeta, 'supLabel'))}</div>` + sups.map(x => opt('§' + x.name, x.name, x.off ? ` <span class="off">· ${esc(t('supOffShort'))}</span>` : '')).join('') +
+      `<div class="mhd">${esc(dsT(dsMeta, 'groupsLabel') || dsT(dsMeta, 'groupLabel'))}</div>` + groups.map(gr => opt(gr, gr)).join('');
+  } else html += groups.map(gr => opt(gr, gr)).join('');
+  const pop = $('grpPop'), had = pop.contains(document.activeElement) && document.activeElement.value;
+  pop.innerHTML = html;
+  if (had) { const el = [...pop.querySelectorAll('input')].find(i => i.value === had); if (el) el.focus({preventScroll: true}); }
+  $('grpTxt').textContent = grpSel === '*' ? t('all', {n: regions.length})
+    : grpSel.split('|').map(v => v[0] === '§' ? v.slice(1) : v).join(', ') + ` (${count(grpSel)})`;
+  $('grpField').hidden = groups.length < 2;   // z. B. Bundesländer: keine Unterteilung
+  if ($('grpField').hidden) grpOpen(false);
+  // Hinweis bei Obergruppen, die in GeoGuessr kaum vorkommen (Indonesien: Maluku, Papua)
+  const offs = sups.filter(x => x.off && on.has('§' + x.name)).map(x => x.name);
+  $('grpNote').hidden = !offs.length;
+  if (offs.length) $('grpNote').textContent = t('supOff', {name: offs.join(', ')});
+}
+function grpOpen(open) { $('grpPop').hidden = !open; $('grpBtn').setAttribute('aria-expanded', open); }
+// Haken setzen/entfernen: „Alle“ hebt die Einzelauswahl auf; ohne Haken gilt wieder „Alle“
+function grpToggle(v, checked) {
+  let on = grpSel === '*' ? [] : grpSel.split('|');
+  if (v === '*') on = [];
+  else on = checked ? [...on, v] : on.filter(x => x !== v);
+  rebuild(on.length ? on.join('|') : '*');
+}
+const bestKey = () => `gq.best.${ds.id}.${grpSel}${$('optMerge').checked ? '.m' : ''}${$('optHard').checked ? '.h' : ''}${gameMode() === 'type' ? '.t' : ''}`;
 // Spielmodus: „Auswählen“ (Name lesen, Gebiet anklicken) oder „Eingeben“ (Gebiet markiert, Namen tippen)
 const gameMode = () => (document.querySelector('input[name=gmode]:checked') || {}).value || 'click';
 // Spezialebenen mit Zahlen als Namen (z. B. Vorwahlen): beim Eingeben wird die Nummer abgefragt
@@ -430,24 +591,30 @@ const isCode = () => !!ds && ds.regions.every(r => /^\d+$/.test(r.name));
 function showModeHint() { $('modeHint').textContent = t(gameMode() === 'click' ? 'modeHintClick' : isCode() ? 'modeHintTypeCode' : 'modeHintType'); }
 
 // ---------- Spiel ----------
-function start(ids) {
+// ids: nur diese Regionen (Fehler üben, Wiederholen); review: Wiederholungsrunde mit fälligen Regionen
+function start(ids, review) {
+  if (loading || !ds) return;
   $('home').hidden = true; ensureMap();
-  const sel = $('selGroup').value;
+  const sel = grpSel;
   store.set('gq.ds', ds.id); store.set('gq.group.' + ds.id, sel);
-  g.key = ids ? '' : bestKey();   // „Fehler üben“ zählt nicht für Bestwerte
-  if (!ids) ids = regions.filter(r => sel === '*' || r.group === sel).map(r => r.id);
+  g.key = ids ? '' : bestKey();   // „Fehler üben“ und Wiederholen zählen nicht für Bestwerte
+  g.review = !!review;
+  if (!ids) ids = regions.filter(r => inSel(r, sel)).map(r => r.id);
   g.scope = ids; g.scopeSet = new Set(ids); g.order = shuffle(ids.slice()); g.pos = -1; g.triesBy = {};
   g.hard = $('optHard').checked; g.typing = gameMode() === 'type';
-  if (g.cur) setFlag(g.cur, 'cur', false); g.cur = null;
+  if (g.cur) setFlag(g.cur, 'cur', false); g.cur = null; hideFact();
   $('wrap').classList.add('playing');
-  g.res = {}; g.result = null; g.clicks = 0; g.mode = 'play'; g.elapsed = 0; g.t0 = performance.now();
+  g.res = {}; g.result = null; g.clicks = 0; g.mode = 'play'; renderCountry();   // Leiste: „· Wiederholung“
+  g.elapsed = 0; g.t0 = performance.now();
   clearInterval(g.timer); g.timer = setInterval(tick, 250);
   $('result').hidden = true;
   stopHint(); paint(); map.resize(); fit(); next(); stats();
 }
 function explore() {
-  $('home').hidden = true; ensureMap(); endRound();
-  g.mode = 'idle'; clearInterval(g.timer); stopHint(); g.res = {}; paint(); map.resize(); fit();
+  if (loading || !ds) return;
+  $('home').hidden = true; ensureMap(); endRound(); hideFact(); map.resize();
+  rebuild();   // Gebiete der aktuellen Auswahl (nicht die der letzten Runde, z. B. nach „Fehler üben“)
+  renderCountry();
   setAsk('askExplore'); $('askGrp').textContent = '';
 }
 // Nächste (dir = 1) oder vorherige (dir = -1) noch offene Region in der Reihenfolge der Runde
@@ -516,31 +683,34 @@ function lev(a, b) {
   }
   return prev[b.length];
 }
-function matches(input, name) {
-  const a = norm(input);
-  // auch ohne Zusatz in Klammern („München (Stadt)“) und ohne „Kota“/„Kabupaten“ davor
-  const vs = new Set([name, name.replace(/\s*\(.*?\)/g, ''), name.replace(/^(Kota|Kabupaten|Kab\.)\s+/i, '')].map(norm));
-  return [...vs].some(b => a === b || !/^\d+$/.test(b) && b.length >= 5 && lev(a, b) <= (b.length >= 10 ? 2 : 1));
+// auch ohne Zusatz in Klammern („München (Stadt)“) und ohne „Kota“/„Kabupaten“ davor
+const variants = name => new Set([name, name.replace(/\s*\(.*?\)/g, ''), name.replace(/^(Kota|Kabupaten|Kab\.)\s+/i, '')].map(norm));
+function matches(input, name, others = []) {
+  const a = norm(input), vs = variants(name);
+  if (vs.has(a)) return true;
+  // Tippfehler nur verzeihen, wenn die Eingabe nicht genau ein anderes Gebiet ist (North/South Carolina, Hamburg/Harburg)
+  if (others.some(o => variants(o).has(a))) return false;
+  return [...vs].some(b => !/^\d+$/.test(b) && b.length >= 5 && lev(a, b) <= (b.length >= 10 ? 2 : 1));
 }
 function submitType(e) {
   e.preventDefault();
   if (g.mode !== 'play' || !g.typing || !g.cur || !norm($('typeIn').value)) return;
   const id = g.cur, r = byId.get(id);
   g.clicks++;
-  if (matches($('typeIn').value, r.name)) {
+  if (matches($('typeIn').value, r.name, regions.filter(o => o.id !== id).map(o => o.name))) {
     const cls = ['ok1', 'ok2', 'ok3'][g.tries] || 'fail';
-    g.res[id] = cls; setFlag(id, 'cur', false); setCls(id, cls);
+    g.res[id] = cls; srsMark(id, cls); setFlag(id, 'cur', false); setCls(id, cls);
     if (g.hard) setTimeout(() => { if (hidden()) setCls(id, 'todo'); }, 700);
-    SFX.ok(); toast(t('correct', {name: r.name}), true);
+    SFX.ok(); toast(t('correct', {name: r.name}), true); showFact(id, cls);
     next();
   } else {
     g.tries++; g.triesBy[id] = g.tries; SFX.bad();
     const tb = $('typeBox'); tb.classList.remove('shake'); void tb.offsetWidth; tb.classList.add('shake');
     $('typeIn').select();
     if (g.tries >= 3) {   // nach drei Fehlversuchen: Lösung zeigen, weiter zur nächsten Region
-      g.res[id] = 'fail'; setFlag(id, 'cur', false); setCls(id, 'fail');
+      g.res[id] = 'fail'; srsMark(id, 'fail'); setFlag(id, 'cur', false); setCls(id, 'fail');
       if (g.hard) setTimeout(() => { if (hidden()) setCls(id, 'todo'); }, 700);
-      toast(t('solution', {name: r.name}));
+      toast(t('solution', {name: r.name})); showFact(id, 'fail');
       next();
     } else toast(t('wrongType', {n: 3 - g.tries}));
   }
@@ -548,14 +718,16 @@ function submitType(e) {
 }
 function answer(id) {
   if (g.mode !== 'play' || !g.scopeSet.has(id) || (g.res[id] && !g.hard)) return;
-  g.clicks++;
   if (id === g.cur) {
+    g.clicks++;
     const cls = ['ok1', 'ok2', 'ok3'][g.tries] || 'fail';
-    stopHint(); g.res[id] = cls; setCls(id, cls); SFX.ok();
+    stopHint(); g.res[id] = cls; srsMark(id, cls); setCls(id, cls); SFX.ok(); showFact(id, cls);
     if (g.hard) setTimeout(() => { if (hidden()) setCls(id, 'todo'); }, 700);   // nur kurz aufleuchten
     next();
   } else {
-    g.tries++; g.triesBy[g.cur] = g.tries; SFX.bad();
+    // höchstens drei Fehlklicks je Region zählen; danach blinkt die Lösung und weitere Fehlklicks sind frei
+    if (g.tries < 3) { g.clicks++; g.tries++; g.triesBy[g.cur] = g.tries; }
+    SFX.bad();
     setFlag(id, 'wrong', true); setTimeout(() => setFlag(id, 'wrong', false), 650);
     toast(t('wrong', {name: byId.get(id).name}));
     if (g.tries >= 3 && !g.hint) startHint(g.cur);
@@ -578,15 +750,18 @@ function renderResult() {
   $('resLegend').innerHTML = LABEL_KEYS.map(k =>
     `<span class="sw" style="background:${COLORS[k]}"></span><span>${esc(t(k))}</span><span class="n">${cnt(k)}</span>`).join('');
   $('resMiss').innerHTML = miss.map(id => `<li><span class="sw" style="background:${COLORS[g.res[id]]}"></span>${esc(byId.get(id).name)}</li>`).join('');
-  $('bMiss').hidden = !miss.length; $('bMiss').textContent = t('practiseN', {n: miss.length});
+  // Nach einer Wiederholungsrunde: statt „Fehler üben“ mit allem weitermachen, was jetzt noch fällig ist
+  const due = g.review ? dueIds().length : 0;
+  $('bMiss').hidden = !miss.length || g.review; $('bMiss').textContent = t('practiseN', {n: miss.length});
+  $('bReviewMore').hidden = !due; $('bReviewMore').textContent = t('srsMore', {n: due});
   $('resBest').textContent = !best ? '' : best.kind === 'bestWas' ? t('bestWas', {s: best.b.score, t: fmt(best.b.time)}) : t(best.kind);
 }
 function setAsk(k) { g.ask = k; $('askName').textContent = t(k); $('askVerb').hidden = true; }
 function finish() {
-  endRound(); g.mode = 'done'; clearInterval(g.timer); tick(); paint();
+  endRound(); hideFact(); g.mode = 'done'; clearInterval(g.timer); tick(); paint();
   const n = g.scope.length, good = g.scope.filter(id => g.res[id] !== 'fail').length;
   const score = Math.round(100 * good / Math.max(g.clicks, 1));
-  setAsk('askFinished'); $('askGrp').textContent = '';
+  setAsk('askFinished'); $('askGrp').textContent = ''; renderCountry();
   const order = ['fail', 'ok3', 'ok2'];
   const miss = g.scope.filter(id => g.res[id] !== 'ok1')
     .sort((a, b) => order.indexOf(g.res[a]) - order.indexOf(g.res[b]) || byId.get(a).name.localeCompare(byId.get(b).name, 'de'));
@@ -603,12 +778,43 @@ function finish() {
   foldResult(false); $('result').hidden = false;
 }
 
+// ---------- Fun-Facts (Eselsbrücken; je Ebene eigene Datei data/facts/<id>.json, Quelle je Eintrag) ----------
+let facts = {}, factId = null, factCls = null;
+async function loadFacts(meta, seq) {
+  try {
+    const f = await (await fetch(meta.facts + '?v=' + V)).json();
+    if (seq === loadSeq) facts = f.facts || {};
+  } catch (e) { console.error(e); }
+}
+const factOf = id => { const f = facts[id]; return f && (f[lang()] || f.de) ? f : null; };
+// Nach jeder aufgelösten Region (richtig oder Lösung gezeigt) und beim Erkunden; zusammengefasste Gebiete zeigen alle Teile
+function showFact(id, cls) {
+  if (!$('optFacts').checked) return;
+  const ms = (members.get(id) || [id]).filter(factOf);
+  if (!ms.length) { hideFact(); return; }
+  factId = id; factCls = cls || null;
+  const r = byId.get(id), el = $('fact');
+  $('factName').textContent = r.name;
+  $('factDot').style.background = cls ? COLORS[cls] : 'transparent'; $('factDot').hidden = !cls;
+  $('factBody').innerHTML = ms.map(m => {
+    const f = facts[m], raw = rawById.get(m), sub = ms.length > 1 ? `<b>${esc(raw ? raw.name : m)}:</b> ` : '';
+    const src = f.src ? ` <a href="${esc(f.src)}" target="_blank" rel="noopener">${esc(t('factSrc'))}</a>` : '';
+    return `<p>${sub}${esc(f[lang()] || f.de)}${src}</p>`;
+  }).join('');
+  el.hidden = false; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+}
+function hideFact() { $('fact').hidden = true; factId = null; }
+function foldFact(min) {
+  $('fact').classList.toggle('min', min); store.set('gq.factMin', min);
+  $('bFactTog').setAttribute('aria-expanded', String(!min));
+}
+
 // ---------- Anzeige ----------
 const toastT = {};
-function toast(msg, info, el = 'toast') {
+function toast(msg, good, el = 'toast') {
   const t = $(el), ask = document.querySelector('.ask');
   if (el === 'toast' && ask && $('home').hidden) t.style.top = ask.getBoundingClientRect().bottom - $('wrap').getBoundingClientRect().top + 10 + 'px';
-  t.textContent = msg; t.classList.add('on'); t.classList.toggle('info', !!info);
+  t.textContent = msg; t.classList.add('on'); t.classList.toggle('good', !!good);   // nicht „info“: die Klasse gehört dem ⓘ-Symbol
   clearTimeout(toastT[el]); toastT[el] = setTimeout(() => t.classList.remove('on'), 1800);
 }
 function stats() {
@@ -645,12 +851,13 @@ function onClick(e) {
   else if ($('result').hidden) {   // Erkunden/Ergebnis ansehen: Name groß in der Leiste oben, Gruppe darüber
     const r = byId.get(id); g.ask = null;
     $('askName').textContent = r.name; $('askGrp').textContent = r.group || '';
+    showFact(id);
   }
 }
 let hovered = null;
 function onHover(e) {
   const id = regionAt(e.point), tip = $('tip');
-  if (hovered !== id) { if (hovered) setFlag(hovered, 'hover', false); hovered = id; if (id && g.mode === 'play' && !g.typing && (!g.res[id] || g.hard) && g.scopeSet.has(id)) setFlag(id, 'hover', true); }
+  if (hovered !== id) { if (hovered) setFlag(hovered, 'hover', false); hovered = id; if (id && g.mode === 'play' && !g.typing && !noBorders() && (!g.res[id] || g.hard) && g.scopeSet.has(id)) setFlag(id, 'hover', true); }
   const show = id && (g.mode !== 'play' ? g.scopeSet.has(id) : !!g.res[id] && !g.hard);
   if (!show) { tip.style.display = 'none'; return; }
   tip.textContent = byId.get(id).name; tip.style.display = 'block';
@@ -660,8 +867,13 @@ function onHover(e) {
 // ---------- Bedienung ----------
 $('pick').onsubmit = e => { e.preventDefault(); start(); };
 $('bExplore').onclick = explore;
+const review = () => { const ids = dueIds(); if (ids.length) start(ids, true); };
+$('bReview').onclick = review; $('bReviewMore').onclick = review;
 $('selDs').onchange = () => { markSpecial(); loadDs($('selDs').value); };
-$('selGroup').onchange = () => rebuild();
+$('grpBtn').onclick = () => grpOpen($('grpPop').hidden);
+$('grpPop').onchange = e => { if (e.target.matches('input')) grpToggle(e.target.value, e.target.checked); };
+document.addEventListener('pointerdown', e => { if (!$('grpPop').hidden && !$('selGroup').contains(e.target)) grpOpen(false); });
+$('selGroup').addEventListener('keydown', e => { if (e.key === 'Escape' && !$('grpPop').hidden) { e.stopPropagation(); grpOpen(false); $('grpBtn').focus(); } });
 $('bPrev').onclick = () => skip(-1); $('bNext').onclick = () => skip(1);
 $('typeBox').onsubmit = submitType;
 for (const el of document.querySelectorAll('input[name=gmode]')) el.onchange = () => { store.set('gq.gmode', gameMode()); showModeHint(); showBest(); };
@@ -695,6 +907,10 @@ document.addEventListener('pointerdown', e => {   // Tippen daneben schließt of
 });
 // Kurzer Klick-Ton für Knöpfe (nicht für „Antwort prüfen“, das hat seinen eigenen Ton)
 document.addEventListener('click', e => { if (e.target.tagName === 'INPUT') return; const b = e.target.closest('button, .seg label, .chip'); if (b && !b.closest('#typeBox')) SFX.click(); }, true);
+$('bFactX').onclick = hideFact;
+$('bFactTog').onclick = () => { if (MOB.matches) foldFact(!$('fact').classList.contains('min')); };
+foldFact(!!store.get('gq.factMin'));
+$('optFacts').addEventListener('change', () => { if (!$('optFacts').checked) hideFact(); });
 $('bLook').onclick = () => { $('result').hidden = true; setAsk('askLook'); };
 addEventListener('keydown', e => {
   if (e.key === 'Escape') $('settings').hidden = true;
