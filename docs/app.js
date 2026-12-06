@@ -29,7 +29,7 @@ const ROAD_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const atlasStyle = () => ({version: 8, sources: {}, layers: [{id: 'sea', type: 'background', paint: {'background-color': PAL[theme()].sea}}]});
 // Ebenen der Straßenkarte, die für das Quiz nichts bringen, aber Leistung kosten (Gebäude, POIs, Relief …)
 const DROP = /^(building|poi_|road_one_way|aeroway|airport|landuse_(pitch|track|cemetery|hospital|school)|park_outline|natural_earth|.*hatching|road_area_pattern|highway-name-(path|minor)|highway-shield-us|road_shield_us|water_name|tunnel_(path|service|minor))/;
-const APP_VERSION = '1.5.4-dev';   // siehe CHANGELOG.md; Entwicklungsstände auf dev mit Zusatz „-dev“
+const APP_VERSION = '1.6.0-dev';   // siehe CHANGELOG.md; Entwicklungsstände auf dev mit Zusatz „-dev“
 const V = APP_VERSION;             // Cache-Busting für Datendateien
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
@@ -97,7 +97,7 @@ function applyLang() {
   if (country) renderCountry(); else dsLabels();
   if (ds) showModeHint();
   renderInfo();
-  if (ds) { renderGroups($('selGroup').value); showBest(); }
+  if (ds) { renderGroups(grpSel); showBest(); }
   if (g.ask) $('askName').textContent = t(g.ask);
   if (g.result) renderResult();
 }
@@ -517,34 +517,55 @@ function rebuild(keepGroup) {
   }
   for (const r of ds.regions) { const c = canon.get(r.id); if (!members.has(c)) members.set(c, []); members.get(c).push(r.id); }
   byId = new Map(regions.map(r => [r.id, r]));
-  renderGroups(keepGroup || $('selGroup').value);
-  const s = $('selGroup').value;
+  renderGroups(keepGroup || grpSel);
+  const s = grpSel;
   g.mode = 'idle'; clearInterval(g.timer);
   g.scope = regions.filter(r => inSel(r, s)).map(r => r.id); g.scopeSet = new Set(g.scope); g.res = {};
   stopHint(); paint(); fit(); showBest(); updateDots();
 }
-// Auswahl „Gebiet“: alle, eine Gruppe (z. B. Provinz) oder eine Obergruppe (z. B. Inselgruppe, Wert mit Präfix „§“).
+// Auswahl „Gebiet“: alle ('*') oder beliebig viele Gruppen (z. B. Bayern + Baden-Württemberg) und Obergruppen
+// (z. B. Inselgruppe, Wert mit Präfix „§“), mehrere Werte mit „|“ verbunden. Ein einzelner Wert entspricht der
+// früheren Einfachauswahl, gespeicherte Auswahl und Bestwerte bleiben also gültig.
 // Obergruppen stehen in datasets.json unter sups (Reihenfolge, off = in GeoGuessr kaum vertreten) und je Gebiet unter r.sup.
-const inSel = (r, s) => s === '*' || r.group === s || (s[0] === '§' && r.sup === s.slice(1));
+let grpSel = '*', grpOpts = [];
+const inPart = (r, p) => r.group === p || (p[0] === '§' && r.sup === p.slice(1));
+const inSel = (r, s) => s === '*' || s.split('|').some(p => inPart(r, p));
 function renderGroups(prev) {
   const groups = [...new Set(regions.map(r => r.group))].sort((a, b) => a.localeCompare(b, 'de'));
   const count = s => regions.filter(r => inSel(r, s)).length;
-  const opt = (v, label, extra = '') => `<option value="${esc(v)}">${esc(label)} (${count(v)})${extra}</option>`;
   const sups = (dsMeta.sups || []).filter(x => regions.some(r => r.sup === x.name));
-  let html = `<option value="*">${esc(t('all', {n: regions.length}))}</option>`;
+  grpOpts = [...sups.map(x => '§' + x.name), ...groups];
+  // Auswahl übernehmen, soweit es die Werte noch gibt; Reihenfolge wie in der Liste (fester Schlüssel für Bestwerte)
+  const want = new Set(String(prev || '*').split('|'));
+  grpSel = grpOpts.filter(v => want.has(v)).join('|') || '*';
+  const on = new Set(grpSel.split('|'));
+  const opt = (v, label, extra = '') => `<label><input type="checkbox" value="${esc(v)}"${on.has(v) ? ' checked' : ''}><span>${esc(label)}${extra}</span><span class="n">${count(v)}</span></label>`;
+  let html = `<label class="all"><input type="checkbox" value="*"${grpSel === '*' ? ' checked' : ''}><span>${esc(t('all', {n: regions.length}).replace(/\s*\(\d+\)$/, ''))}</span><span class="n">${regions.length}</span></label>`;
   if (sups.length) {
-    html += `<optgroup label="${esc(dsT(dsMeta, 'supLabel'))}">` + sups.map(x => opt('§' + x.name, x.name, x.off ? ' · ' + esc(t('supOffShort')) : '')).join('') + '</optgroup>' +
-      `<optgroup label="${esc(dsT(dsMeta, 'groupsLabel') || dsT(dsMeta, 'groupLabel'))}">` + groups.map(gr => opt(gr, gr)).join('') + '</optgroup>';
+    html += `<div class="mhd">${esc(dsT(dsMeta, 'supLabel'))}</div>` + sups.map(x => opt('§' + x.name, x.name, x.off ? ` <span class="off">· ${esc(t('supOffShort'))}</span>` : '')).join('') +
+      `<div class="mhd">${esc(dsT(dsMeta, 'groupsLabel') || dsT(dsMeta, 'groupLabel'))}</div>` + groups.map(gr => opt(gr, gr)).join('');
   } else html += groups.map(gr => opt(gr, gr)).join('');
-  $('selGroup').innerHTML = html;
-  if (prev && [...$('selGroup').options].some(o => o.value === prev)) $('selGroup').value = prev;
-  $('selGroup').closest('label').hidden = groups.length < 2;   // z. B. Bundesländer: keine Unterteilung
+  const pop = $('grpPop'), had = pop.contains(document.activeElement) && document.activeElement.value;
+  pop.innerHTML = html;
+  if (had) { const el = [...pop.querySelectorAll('input')].find(i => i.value === had); if (el) el.focus({preventScroll: true}); }
+  $('grpTxt').textContent = grpSel === '*' ? t('all', {n: regions.length})
+    : grpSel.split('|').map(v => v[0] === '§' ? v.slice(1) : v).join(', ') + ` (${count(grpSel)})`;
+  $('grpField').hidden = groups.length < 2;   // z. B. Bundesländer: keine Unterteilung
+  if ($('grpField').hidden) grpOpen(false);
   // Hinweis bei Obergruppen, die in GeoGuessr kaum vorkommen (Indonesien: Maluku, Papua)
-  const v = $('selGroup').value, off = v[0] === '§' && sups.some(x => x.off && x.name === v.slice(1));
-  $('grpNote').hidden = !off;
-  if (off) $('grpNote').textContent = t('supOff', {name: v.slice(1)});
+  const offs = sups.filter(x => x.off && on.has('§' + x.name)).map(x => x.name);
+  $('grpNote').hidden = !offs.length;
+  if (offs.length) $('grpNote').textContent = t('supOff', {name: offs.join(', ')});
 }
-const bestKey = () => `gq.best.${ds.id}.${$('selGroup').value}${$('optMerge').checked ? '.m' : ''}${$('optHard').checked ? '.h' : ''}${gameMode() === 'type' ? '.t' : ''}`;
+function grpOpen(open) { $('grpPop').hidden = !open; $('grpBtn').setAttribute('aria-expanded', open); }
+// Haken setzen/entfernen: „Alle“ hebt die Einzelauswahl auf; ohne Haken gilt wieder „Alle“
+function grpToggle(v, checked) {
+  let on = grpSel === '*' ? [] : grpSel.split('|');
+  if (v === '*') on = [];
+  else on = checked ? [...on, v] : on.filter(x => x !== v);
+  rebuild(on.length ? on.join('|') : '*');
+}
+const bestKey = () => `gq.best.${ds.id}.${grpSel}${$('optMerge').checked ? '.m' : ''}${$('optHard').checked ? '.h' : ''}${gameMode() === 'type' ? '.t' : ''}`;
 // Spielmodus: „Auswählen“ (Name lesen, Gebiet anklicken) oder „Eingeben“ (Gebiet markiert, Namen tippen)
 const gameMode = () => (document.querySelector('input[name=gmode]:checked') || {}).value || 'click';
 // Spezialebenen mit Zahlen als Namen (z. B. Vorwahlen): beim Eingeben wird die Nummer abgefragt
@@ -555,7 +576,7 @@ function showModeHint() { $('modeHint').textContent = t(gameMode() === 'click' ?
 function start(ids) {
   if (loading || !ds) return;
   $('home').hidden = true; ensureMap();
-  const sel = $('selGroup').value;
+  const sel = grpSel;
   store.set('gq.ds', ds.id); store.set('gq.group.' + ds.id, sel);
   g.key = ids ? '' : bestKey();   // „Fehler üben“ zählt nicht für Bestwerte
   if (!ids) ids = regions.filter(r => inSel(r, sel)).map(r => r.id);
@@ -790,7 +811,10 @@ function onHover(e) {
 $('pick').onsubmit = e => { e.preventDefault(); start(); };
 $('bExplore').onclick = explore;
 $('selDs').onchange = () => { markSpecial(); loadDs($('selDs').value); };
-$('selGroup').onchange = () => rebuild();
+$('grpBtn').onclick = () => grpOpen($('grpPop').hidden);
+$('grpPop').onchange = e => { if (e.target.matches('input')) grpToggle(e.target.value, e.target.checked); };
+document.addEventListener('pointerdown', e => { if (!$('grpPop').hidden && !$('selGroup').contains(e.target)) grpOpen(false); });
+$('selGroup').addEventListener('keydown', e => { if (e.key === 'Escape' && !$('grpPop').hidden) { e.stopPropagation(); grpOpen(false); $('grpBtn').focus(); } });
 $('bPrev').onclick = () => skip(-1); $('bNext').onclick = () => skip(1);
 $('typeBox').onsubmit = submitType;
 for (const el of document.querySelectorAll('input[name=gmode]')) el.onchange = () => { store.set('gq.gmode', gameMode()); showModeHint(); showBest(); };
