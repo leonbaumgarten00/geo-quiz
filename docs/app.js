@@ -29,7 +29,7 @@ const ROAD_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const atlasStyle = () => ({version: 8, sources: {}, layers: [{id: 'sea', type: 'background', paint: {'background-color': PAL[theme()].sea}}]});
 // Ebenen der Straßenkarte, die für das Quiz nichts bringen, aber Leistung kosten (Gebäude, POIs, Relief …)
 const DROP = /^(building|poi_|road_one_way|aeroway|airport|landuse_(pitch|track|cemetery|hospital|school)|park_outline|natural_earth|.*hatching|road_area_pattern|highway-name-(path|minor)|highway-shield-us|road_shield_us|water_name|tunnel_(path|service|minor))/;
-const APP_VERSION = '1.11.1-dev';   // siehe CHANGELOG.md; Entwicklungsstände auf dev mit Zusatz „-dev“
+const APP_VERSION = '1.12.0-dev';   // siehe CHANGELOG.md; Entwicklungsstände auf dev mit Zusatz „-dev“
 const V = APP_VERSION;             // Cache-Busting für Datendateien
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
@@ -672,7 +672,7 @@ function placeType() {
   tb.style.top = Math.min(Math.max(p.y, ask.bottom - w.top + 8), w.height - 8) + 'px';
 }
 // Namensvergleich: Groß-/Kleinschreibung, Akzente, Leer- und Satzzeichen egal; ä = ae; kleine Tippfehler erlaubt
-const norm = s => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+const norm = s => s.toLowerCase().replace(/đ/g, 'd').replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
   .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
 function lev(a, b) {
   let prev = Array.from({length: b.length + 1}, (_, j) => j);
@@ -683,10 +683,11 @@ function lev(a, b) {
   }
   return prev[b.length];
 }
-// auch ohne Zusatz in Klammern („München (Stadt)“) und ohne „Kota“/„Kabupaten“ davor
-const variants = name => new Set([name, name.replace(/\s*\(.*?\)/g, ''), name.replace(/^(Kota|Kabupaten|Kab\.)\s+/i, '')].map(norm));
-function matches(input, name, others = []) {
-  const a = norm(input), vs = variants(name);
+// auch ohne Zusatz in Klammern („München (Stadt)“) und ohne „Kota“/„Kabupaten“ davor; dazu weitere richtige
+// Eingaben aus den Daten (alt: Kürzel wie „TG“ in Vietnam, Vorwahl ohne führende 0)
+const variants = r => new Set([r.name, r.name.replace(/\s*\(.*?\)/g, ''), r.name.replace(/^(Kota|Kabupaten|Kab\.)\s+/i, ''), ...(r.alt || [])].map(norm));
+function matches(input, r, others = []) {
+  const a = norm(input), vs = variants(r);
   if (vs.has(a)) return true;
   // Tippfehler nur verzeihen, wenn die Eingabe nicht genau ein anderes Gebiet ist (North/South Carolina, Hamburg/Harburg)
   if (others.some(o => variants(o).has(a))) return false;
@@ -697,7 +698,7 @@ function submitType(e) {
   if (g.mode !== 'play' || !g.typing || !g.cur || !norm($('typeIn').value)) return;
   const id = g.cur, r = byId.get(id);
   g.clicks++;
-  if (matches($('typeIn').value, r.name, regions.filter(o => o.id !== id).map(o => o.name))) {
+  if (matches($('typeIn').value, r, regions.filter(o => o.id !== id))) {
     const cls = ['ok1', 'ok2', 'ok3'][g.tries] || 'fail';
     g.res[id] = cls; srsMark(id, cls); setFlag(id, 'cur', false); setCls(id, cls);
     if (g.hard) setTimeout(() => { if (hidden()) setCls(id, 'todo'); }, 700);

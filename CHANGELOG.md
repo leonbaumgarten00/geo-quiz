@@ -8,6 +8,13 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - Erst nach Leons Bestätigung wird `dev` in `main` übernommen, der Zusatz `-dev` entfernt und die Version als Tag `vX.Y.Z` markiert.
 - `main` ist die Version unter https://leonbaumgarten00.github.io/geo-quiz/.
 
+## 1.12.0 (in Arbeit auf dev)
+- Neue Länder und Ebenen aus den Lernempfehlungen von Plonkit: Vietnam (63 Provinzen vor der Reform 2025 mit ihren Kürzeln, gruppiert nach den 34 Provinzen seit 2025), Kenia (47 Counties), Schweiz (26 Kantone), Thailand (77 Provinzen), Frankreich (96 Départements), Costa Rica (7 Provinzen), Türkei (81 Provinzen)
+- Neue Spezialebenen für Vorwahlen: Polen (erste Ziffer der Ortsvorwahl, 9 Zonen), Frankreich (Telefonzonen 01–05), Südafrika (36 Ortsvorwahlen 0XY, Grenzen auf Gemeindeebene angenähert)
+- Eingeben: Vietnam akzeptiert auch das Kürzel (z. B. „TG“ für Tiền Giang), Vorwahlen auch ohne führende 0. „đ“ zählt beim Tippen als „d“
+- Bauskript `scripts/build_plonkit.sh` (+ `prep_plonkit.py`); Vorwahl je Stadt/Ort aus den Wikipedia-Infoboxen in `data/raw/plonkit/`
+- Noch ohne Fun-Facts für die neuen Ebenen
+
 ## 1.11.1 (in Arbeit auf dev)
 - Fehlerbehebung Hauptmenü: Ein Klick (oder Tippen) ins All neben dem Globus wählte ein Land aus, und beim Darüberfahren erschien ein Ländername. MapLibre bildet Punkte außerhalb der Globusscheibe auf den Horizont ab; Klick und Hover zählen jetzt nur noch auf der Scheibe
 

@@ -18,6 +18,15 @@ Seterra-artiges Quiz zum Lernen von Verwaltungsgebieten für GeoGuessr: Bundesst
 | USA | Bundesstaaten (51) |
 | Kanada | Provinzen & Territorien (13) |
 | Mexiko | Bundesstaaten (32) |
+| Vietnam | Provinzen vor 2025 mit Kürzeln (63, gruppiert nach den 34 Provinzen seit 2025) |
+| Kenia | Counties (47) |
+| Schweiz | Kantone (26) |
+| Thailand | Provinzen (77) |
+| Frankreich | Départements (96), ★ Telefonzonen 01–05 (5) |
+| Costa Rica | Provinzen (7) |
+| Türkei | Provinzen (81) |
+| Polen | ★ Vorwahlen, erste Ziffer (9) |
+| Südafrika | ★ Ortsvorwahlen (36) |
 
 ★ = Spezialebene (geht über Verwaltungsgrenzen hinaus).
 
@@ -49,6 +58,7 @@ Die Skripte in `scripts/` erzeugen `docs/data/*.json` aus offenen Rohdaten (ben�
 - `build_de_kreise.sh` (+ `to_quizjson.py`, `laender_quizjson.py`): Deutschland.
 - `build_id_ph.sh` (+ `prep_id_ph.py`, `to_quizjson_generic.py`): Indonesien, Philippinen. Lädt Rohdaten selbst nach `data/raw/gb/`.
 - `build_americas.sh` (+ `prep_americas.py`): Brasilien, Argentinien, Peru, USA, Kanada, Mexiko.
+- `build_plonkit.sh` (+ `prep_plonkit.py`): Vietnam, Kenia, Schweiz, Thailand, Frankreich, Costa Rica, Türkei, Vorwahlen Polen, Frankreich, Südafrika. Die Vorwahl je Stadt/Ort liegt in `data/raw/plonkit/` (aus Wikipedia-Infoboxen, siehe unten).
 - `build_world.sh`: Globus-Länder. `build_globe_tiles.py`: Relief- und Meerestiefen-Kacheln.
 - `innerpoint.py`: Punkt im Inneren eines Gebiets (von allen Bauskripten genutzt). `fix_points.py`: korrigiert diesen Punkt in vorhandenen Datensätzen.
 
@@ -70,6 +80,10 @@ GeoJSON der Ebene beschaffen (z. B. geoBoundaries, Lizenz prüfen), Namen und Ob
 - Peru: IGN-Provinzen (2020) via geoBoundaries PER ADM2 (CC BY 3.0 IGO). USA: U.S. Census Bureau TIGER (2018, gemeinfrei).
   Kanada: Statistics Canada (2023, Open Government Licence – Canada). Mexiko: INEGI (2020, CC BY 3.0 IGO). Alle via geoBoundaries.
   Bauskript: `scripts/build_americas.sh`.
+- Vietnam: geoBoundaries VNM ADM1 (gemeinfrei), 63 Provinzen vor der Reform 2025; Zuordnung zu den 34 neuen Provinzen nach Beschluss 202/2025/QH15. Kürzel aus den Anfangsbuchstaben (wie auf Schildern, z. B. TG = Tiền Giang).
+- Kenia: RCMRD via geoBoundaries (gemeinfrei). Schweiz: swisstopo via geoBoundaries. Thailand, Costa Rica: OpenStreetMap (ODbL) via geoBoundaries. Türkei: OpenStreetMap via geoBoundaries (CC BY-SA 2.0). Frankreich: IGN (Licence Ouverte Etalab 2.0) via geoBoundaries; Telefonzonen 01–05 je Département.
+- Polen, Vorwahlen: Gminy aus geoBoundaries POL ADM3 (OpenStreetMap, ODbL); jede Gmina bekommt die Vorwahl der Städte darin bzw. der nächstgelegenen (Infobox „strefa numeracyjna“ von 1022 Städten der polnischen Wikipedia, CC BY-SA).
+- Südafrika, Vorwahlen: Gemeinden aus geoBoundaries ZAF ADM3 (Municipal Demarcation Board, OCHA; CC BY 3.0 IGO); je Gemeinde die häufigste Vorwahl ihrer Orte (Infobox „area_code“ von 960 Orten der englischen Wikipedia, CC BY-SA). Die echten Grenzen folgen nicht überall den Gemeindegrenzen.
 - Globus-Relief und Meerestiefen: Mapzen Terrain Tiles (AWS Open Data), daraus erzeugt mit `scripts/build_globe_tiles.py`.
 - Hintergrundkarte: OpenFreeMap, © OpenMapTiles, Daten © OpenStreetMap-Mitwirkende (ODbL).
 - MapLibre GL JS: BSD-3-Clause, siehe `docs/vendor/LICENSE.txt`.
