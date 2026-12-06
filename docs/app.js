@@ -29,7 +29,7 @@ const ROAD_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const atlasStyle = () => ({version: 8, sources: {}, layers: [{id: 'sea', type: 'background', paint: {'background-color': PAL[theme()].sea}}]});
 // Ebenen der Straßenkarte, die für das Quiz nichts bringen, aber Leistung kosten (Gebäude, POIs, Relief …)
 const DROP = /^(building|poi_|road_one_way|aeroway|airport|landuse_(pitch|track|cemetery|hospital|school)|park_outline|natural_earth|.*hatching|road_area_pattern|highway-name-(path|minor)|highway-shield-us|road_shield_us|water_name|tunnel_(path|service|minor))/;
-const APP_VERSION = '1.11.0-dev';   // siehe CHANGELOG.md; Entwicklungsstände auf dev mit Zusatz „-dev“
+const APP_VERSION = '1.11.1-dev';   // siehe CHANGELOG.md; Entwicklungsstände auf dev mit Zusatz „-dev“
 const V = APP_VERSION;             // Cache-Busting für Datendateien
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
@@ -234,12 +234,17 @@ function initGlobe(active) {
     const p2 = Math.asin(Math.sin(p1) * Math.cos(d));
     return [lng + Math.atan2(Math.sin(d) * Math.cos(p1), Math.cos(d) - Math.sin(p1) * Math.sin(p2)) * 180 / Math.PI, p2 * 180 / Math.PI];
   };
+  // Lage der Globusscheibe auf dem Bildschirm: MapLibre meldet auch für Klicks ins All daneben ein Land
+  // (Punkt wird auf den Horizont abgebildet), darum zählen Klick und Hover nur auf der Scheibe
+  let disc = null;
+  const onDisc = p => !disc || Math.hypot(p.x - disc.x, p.y - disc.y) <= disc.r;
   const place = () => {
     const c = globe.getCenter(), p0 = globe.project(c);
     let r = 0;
     for (let a = 60; a <= 90; a += 1.5) { const q = globe.project(dest(c.lng, c.lat, a)); r = Math.max(r, Math.hypot(q.x - p0.x, q.y - p0.y)); }
     const k = r / 100;
     stand.style.transform = `translate(${p0.x - 150 * k}px,${p0.y - 150 * k}px) scale(${k})`;
+    disc = {x: p0.x, y: p0.y, r};
   };
   globe.on('render', place);
   // Platz für die große Überschrift oben lassen
@@ -281,15 +286,18 @@ function initGlobe(active) {
   const pause = () => { spin = false; clearTimeout(spinT); };
   for (const ev of ['mousedown', 'touchstart', 'wheel']) globe.getCanvas().addEventListener(ev, pause, {passive: true});
   let hov = null;
+  const unhover = () => { if (hov) globe.setFeatureState({source: 'w', id: hov}, {hover: false}); hov = null; $('gtip').style.display = 'none'; globe.getCanvas().style.cursor = ''; };
   globe.on('mousemove', 'land', e => {
+    if (!onDisc(e.point)) { unhover(); return; }
     const f = e.features[0]; if (hov !== f.id) { if (hov) globe.setFeatureState({source: 'w', id: hov}, {hover: false}); hov = f.id; globe.setFeatureState({source: 'w', id: hov}, {hover: true}); }
     const tip = $('gtip'), ok = active.includes(f.id);
     tip.textContent = ok ? countryName(f.properties) : t('notAvail', {name: countryName(f.properties)}); tip.style.display = 'block';
     tip.style.left = e.point.x + 14 + 'px'; tip.style.top = e.point.y + 10 + 'px';
     globe.getCanvas().style.cursor = 'pointer';
   });
-  globe.on('mouseleave', 'land', () => { if (hov) globe.setFeatureState({source: 'w', id: hov}, {hover: false}); hov = null; $('gtip').style.display = 'none'; globe.getCanvas().style.cursor = ''; });
+  globe.on('mouseleave', 'land', unhover);
   globe.on('click', 'land', e => {
+    if (!onDisc(e.point)) return;
     const f = e.features[0];
     if (active.includes(f.id)) selectCountry(f.id, true);
     else { spin = false; showInfo({...f.properties}); globe.easeTo({center: e.lngLat, duration: 900}); }

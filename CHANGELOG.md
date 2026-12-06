@@ -8,6 +8,9 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - Erst nach Leons Bestätigung wird `dev` in `main` übernommen, der Zusatz `-dev` entfernt und die Version als Tag `vX.Y.Z` markiert.
 - `main` ist die Version unter https://leonbaumgarten00.github.io/geo-quiz/.
 
+## 1.11.1 (in Arbeit auf dev)
+- Fehlerbehebung Hauptmenü: Ein Klick (oder Tippen) ins All neben dem Globus wählte ein Land aus, und beim Darüberfahren erschien ein Ländername. MapLibre bildet Punkte außerhalb der Globusscheibe auf den Horizont ab; Klick und Hover zählen jetzt nur noch auf der Scheibe
+
 ## 1.11.0 (in Arbeit auf dev)
 - Fun-Facts jetzt für alle Länder und Ebenen (bisher nur Indonesien Kabupaten & Kota): Deutschland Landkreise & kreisfreie Städte (400, jeweils mit Kfz-Kennzeichen als Eselsbrücke) und Bundesländer (16), Indonesien Provinzen (38), Philippinen Provinzen (83), Brasilien Bundesstaaten (27) und Vorwahlbereiche (67, welche Städte die Vorwahl abdeckt), Argentinien (24), Peru (26), USA (51), Kanada (13), Mexiko (32). Insgesamt 1291 Regionen
 - Quellen: deutsche Wikipedia für Deutschland, englische Wikipedia für alle anderen Länder; Kennzeichen aus Wikidata
