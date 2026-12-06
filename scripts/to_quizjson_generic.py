@@ -55,6 +55,7 @@ for f in sorted(R, key=lambda f: (f["properties"]["group"], f["properties"]["nam
                     "area": round(p["AREA"] / 1e6, 1), "c": inner_point(f["geometry"], centroid(f["geometry"])),
                     "bbox": [round(min(xs), 4), round(min(ys), 4), round(max(xs), 4), round(max(ys), 4)]})
     if p.get("island"): regions[-1]["sup"] = p["island"]   # Obergruppe (z. B. Inselgruppe) als zweiter Filter
+    if p.get("alt"): regions[-1]["alt"] = p["alt"].split("|")   # weitere richtige Eingaben (Kürzel, Vorwahl ohne 0)
     feats.append({"type": "Feature", "properties": {"id": p["id"]}, "geometry": f["geometry"]})
 assert len({r["name"] for r in regions}) == len(regions), "doppelte Namen"
 xs = [b for r in regions for b in (r["bbox"][0], r["bbox"][2])]; ys = [b for r in regions for b in (r["bbox"][1], r["bbox"][3])]
