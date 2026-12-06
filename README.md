@@ -1,28 +1,58 @@
-# Geo-Quiz
+# geoquiz
 
-Seterra-artiges Klickquiz zum Lernen von Verwaltungseinheiten für GeoGuessr. Start: Deutschland mit Landkreisen und kreisfreien Städten (400) sowie Bundesländern (16).
+Seterra-artiges Quiz zum Lernen von Verwaltungsgebieten für GeoGuessr: Bundesstaaten, Provinzen, Landkreise und Spezialebenen wie Vorwahlbereiche. Statische Web-App ohne Build-Schritt, auf Deutsch und Englisch, für Desktop und Handy.
 
-Spielen: https://leonbaumgarten00.github.io/geo-quiz/ (Testversion von `dev`: https://leonbaumgarten00.github.io/geo-quiz/dev/)
+- Spielen (stabile Version, `main`): https://leonbaumgarten00.github.io/geo-quiz/
+- Testversion (`dev`): https://leonbaumgarten00.github.io/geo-quiz/dev/
+- Versionen und Änderungen: [CHANGELOG.md](CHANGELOG.md)
 
-Branches, Versionen und Änderungen: siehe [CHANGELOG.md](CHANGELOG.md).
+## Länder und Ebenen
+| Land | Ebenen |
+|---|---|
+| Deutschland | Landkreise & kreisfreie Städte (400), Bundesländer (16) |
+| Indonesien | Provinzen (38), Kabupaten & Kota (514, auch nach Inselgruppe) |
+| Philippinen | Provinzen (83) |
+| Brasilien | Bundesstaaten (27), ★ Vorwahlbereiche DDD (67) |
+| Argentinien | Provinzen (24) |
+| Peru | Regionen (26) |
+| USA | Bundesstaaten (51) |
+| Kanada | Provinzen & Territorien (13) |
+| Mexiko | Bundesstaaten (32) |
+
+★ = Spezialebene (geht über Verwaltungsgrenzen hinaus).
 
 ## Funktionen
-- Ein Name erscheint, man klickt das passende Gebiet. Fehlklicks zählen, nach 3 Fehlversuchen blinkt die Lösung.
-- Farben: grün = 1. Versuch, gelb = 2., orange = 3., rot = nicht gefunden. Am Ende Trefferquote, Zeit, Fehlerliste und „Fehler üben“.
-- Ganz Deutschland oder einzelne Bundesländer; Bestwerte im Browser (localStorage).
-- Kartenstil „Straßenkarte“ (Vektorkacheln von OpenFreeMap, OpenStreetMap-Daten, Ortsnamen ein-/ausblendbar) oder „Leere Karte“ wie bei Seterra.
-- Option: kreisfreie Städte mit gleichnamigem angrenzenden Landkreis zusammenfassen (24 Paare, z. B. München).
+- **Hauptmenü** mit drehbarem Tischglobus: spielbare Länder sind farbig, Länder mit GeoGuessr-Abdeckung hell, die übrigen gedämpft. Land anklicken, Ebene und Gebiet (z. B. ein Bundesland oder eine Inselgruppe) wählen.
+- **Spielmodus Auswählen:** Ein Name erscheint, man klickt das Gebiet. Höchstens 3 Fehlklicks je Gebiet zählen, danach blinkt die Lösung.
+- **Spielmodus Eingeben:** Ein Gebiet ist markiert, man tippt den Namen (bei Vorwahlen die Nummer). Groß-/Kleinschreibung, Akzente und kleine Tippfehler sind egal; nach 3 Fehlversuchen wird die Lösung gezeigt. Stadt und gleichnamiger Landkreis (z. B. Kassel) zählen beide.
+- Farben: grün = 1. Versuch, gelb = 2., orange = 3., rot = nicht gefunden. Ergebnis mit Trefferquote, Zeit, Fehlerliste und „Fehler üben“; Bestwerte im Browser (localStorage), getrennt nach Ebene, Gebiet, Modus und Einstellungen.
+- **Karte erkunden:** Gebiete antippen zeigt ihre Namen.
+- **Einstellungen:** Kartenstil (Straßenkarte von OpenFreeMap oder leere Karte), schwerer Modus (gefundene Gebiete bleiben unmarkiert), Ortsnamen, Klickpunkte für kleine Gebiete, Grenzen der Obergebiete, Obergebiet beim Namen, Töne. Zusammenfassen von Städten mit gleichnamigem Landkreis (Deutschland, Indonesien).
+- Hell/Dunkel, Deutsch/Englisch, eigenes Handy-Layout (Hoch- und Querformat, ein-/ausklappbare Kacheln). Das Desktop-Layout bleibt davon unberührt.
 
 ## Aufbau
-- `docs/` ist die App (statisch, kein Build-Schritt). `.github/workflows/pages.yml` veröffentlicht `main` unter `/` und `dev` unter `/dev/`. Lokal: `cd docs && python3 -m http.server`.
-- `docs/app.js`: Spiellogik, Karte mit MapLibre GL JS (`docs/vendor/`, BSD-3-Clause).
-- `docs/data/datasets.json`: Liste der Karten. Ein neues Land = neuer Eintrag + neue Datensatzdatei.
-- `docs/data/<id>.json`: `{title, attribution, bounds, merge[], regions[{id,name,type,group,area,c,bbox}], kreise (GeoJSON, properties.id), laender (GeoJSON)}`.
-- `scripts/build_de_kreise.sh` + `scripts/to_quizjson.py`: erzeugen den Datensatz aus den Rohdaten (mapshaper + Python).
+- `docs/` ist die App (statisch). `.github/workflows/pages.yml` veröffentlicht `main` unter `/` und `dev` unter `/dev/`. Lokal: `cd docs && python3 -m http.server`.
+- `docs/index.html`: Markup und CSS (Handy-Regeln in eigenen Media-Queries). `docs/app.js`: Spiellogik, Globus, Karte (MapLibre GL JS in `docs/vendor/`, BSD-3-Clause). `docs/i18n.js`: alle Texte DE/EN.
+- `docs/data/datasets.json`: Liste der Ebenen mit Beschriftungen je Land (`labels`), Obergruppen (`sups`) und Spezialebenen (`special`).
+- `docs/data/<id>.json`: `{title, attribution, bounds, merge[], regions[{id,name,type,group,sup?,area,c,bbox}], kreise (GeoJSON, properties.id), laender (GeoJSON), mask, border}`. `c` ist ein Punkt im Inneren des Gebiets (Klickpunkt, Eingabefeld).
+- `docs/data/world.json` und `docs/globe/` (Relief- und Meerestiefen-Kacheln): Globus. `docs/data/geoguessr-coverage.json`: Länder mit Street-View-Abdeckung.
+- `docs/globus-vorschau.html`, `docs/sound-vorschau.html`: Vorschauseiten aus der Gestaltung (nicht Teil der App).
 
-## Neues Land hinzufügen (z. B. Indonesien, Kabupaten)
-GeoJSON der Ebene beschaffen (z. B. geoBoundaries ADM2, Lizenz prüfen), Namens- und Gruppenfeld (Provinz) zuordnen,
-mit einem an `to_quizjson.py` angelehnten Skript nach `docs/data/<id>.json` schreiben und in `datasets.json` eintragen.
+## Versionen und Branches
+- `dev`: Entwicklung, Version mit Zusatz `-dev`. `main`: nur von Leon bestätigte Versionen.
+- Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und als `?v=` an den Script-Tags in `docs/index.html` (sonst laden Handys alten Code); dazu ein Abschnitt in `CHANGELOG.md`.
+- `archiv/experimental`: archiviertes Design „Aurora“ (Glas, Bewegung, realistischer Globus). Wird nicht mehr weiterentwickelt, dient als Fundus für einzelne Elemente.
+
+## Daten bauen
+Die Skripte in `scripts/` erzeugen `docs/data/*.json` aus offenen Rohdaten (benötigt node für `npx mapshaper`, python3, für einige Skripte shapely).
+- `build_de_kreise.sh` (+ `to_quizjson.py`, `laender_quizjson.py`): Deutschland.
+- `build_id_ph.sh` (+ `prep_id_ph.py`, `to_quizjson_generic.py`): Indonesien, Philippinen. Lädt Rohdaten selbst nach `data/raw/gb/`.
+- `build_americas.sh` (+ `prep_americas.py`): Brasilien, Argentinien, Peru, USA, Kanada, Mexiko.
+- `build_world.sh`: Globus-Länder. `build_globe_tiles.py`: Relief- und Meerestiefen-Kacheln.
+- `innerpoint.py`: Punkt im Inneren eines Gebiets (von allen Bauskripten genutzt). `fix_points.py`: korrigiert diesen Punkt in vorhandenen Datensätzen.
+
+### Neues Land hinzufügen
+GeoJSON der Ebene beschaffen (z. B. geoBoundaries, Lizenz prüfen), Namen und Obergebiet (`group`) zuordnen, mit einem an `to_quizjson_generic.py` angelehnten Skript nach `docs/data/<id>.json` schreiben und in `docs/data/datasets.json` eintragen. Das Land in `docs/data/geoguessr-coverage.json` prüfen.
 
 ## Daten & Lizenzen
 - Kreisgrenzen: Verwaltungsgebiete 1:250 000 (VG250), Stand 01.01.2020, © GeoBasis-DE / BKG, Datenlizenz Deutschland – Namensnennung 2.0 (dl-de/by-2-0).
@@ -39,5 +69,6 @@ mit einem an `to_quizjson.py` angelehnten Skript nach `docs/data/<id>.json` schr
 - Peru: IGN-Provinzen (2020) via geoBoundaries PER ADM2 (CC BY 3.0 IGO). USA: U.S. Census Bureau TIGER (2018, gemeinfrei).
   Kanada: Statistics Canada (2023, Open Government Licence – Canada). Mexiko: INEGI (2020, CC BY 3.0 IGO). Alle via geoBoundaries.
   Bauskript: `scripts/build_americas.sh`.
+- Globus-Relief und Meerestiefen: Mapzen Terrain Tiles (AWS Open Data), daraus erzeugt mit `scripts/build_globe_tiles.py`.
 - Hintergrundkarte: OpenFreeMap, © OpenMapTiles, Daten © OpenStreetMap-Mitwirkende (ODbL).
 - MapLibre GL JS: BSD-3-Clause, siehe `docs/vendor/LICENSE.txt`.
