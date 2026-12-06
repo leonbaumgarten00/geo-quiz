@@ -8,6 +8,10 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - Erst nach Leons Bestätigung wird `dev` in `main` übernommen, der Zusatz `-dev` entfernt und die Version als Tag `vX.Y.Z` markiert.
 - `main` ist die Version unter https://leonbaumgarten00.github.io/geo-quiz/.
 
+## 1.11.0 (in Arbeit auf dev)
+- Fun-Facts jetzt für alle Länder und Ebenen (bisher nur Indonesien Kabupaten & Kota): Deutschland Landkreise & kreisfreie Städte (400, jeweils mit Kfz-Kennzeichen als Eselsbrücke) und Bundesländer (16), Indonesien Provinzen (38), Philippinen Provinzen (83), Brasilien Bundesstaaten (27) und Vorwahlbereiche (67, welche Städte die Vorwahl abdeckt), Argentinien (24), Peru (26), USA (51), Kanada (13), Mexiko (32). Insgesamt 1291 Regionen
+- Quellen: deutsche Wikipedia für Deutschland, englische Wikipedia für alle anderen Länder; Kennzeichen aus Wikidata
+
 ## 1.10.0 (in Arbeit auf dev)
 - Neu: Einstellung „Regionsgrenzen ausblenden (Straßenkarte)“. Die Grenzen und Klickpunkte der Regionen sind unsichtbar, die Region findet man nur über Städte, Flüsse und Straßen wie in GeoGuessr. Die Flächen bleiben unsichtbar anklickbar, der Hover-Hinweis entfällt (er würde den Umriss verraten). Nach der Antwort erscheint die Region mit Farbe und Umriss, ein falsch geklicktes Gebiet leuchtet wie gewohnt rot auf. Im schweren Modus verschwindet sie danach wieder
 - Bei der leeren Karte ist die Option ausgegraut, weil die Gebiete dort nur durch ihre Grenzen sichtbar sind
