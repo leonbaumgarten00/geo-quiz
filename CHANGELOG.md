@@ -8,6 +8,12 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - Erst nach Leons Bestätigung wird `dev` in `main` übernommen, der Zusatz `-dev` entfernt und die Version als Tag `vX.Y.Z` markiert.
 - `main` ist die Version unter https://leonbaumgarten00.github.io/geo-quiz/.
 
+## 1.13.0 (in Arbeit auf dev)
+- Konto und geräteübergreifender Fortschritt (optional): In den Einstellungen unter „Konto“ per Login-Link an die E-Mail (optional mit Google) anmelden. Wiederholen-Fortschritt, Bestwerte und Einstellungen werden dann über Supabase auf allen Geräten abgeglichen. Ohne Anmeldung bleibt alles nur im Browser
+- Abgleich: je Region gilt die zuletzt gegebene Antwort (Einträge tragen jetzt einen Zeitstempel), Bestwerte: der bessere Lauf, Einstellungen: die neuere Wahl. Beim ersten Anmelden werden die Daten des Browsers mit dem Konto zusammengeführt
+- Neu: `docs/cloud.js`, `supabase/schema.sql` (Tabelle mit Row Level Security), Anleitung `SUPABASE.md`; supabase-js 2.120.0 liegt in `docs/vendor/` und wird erst bei Bedarf geladen
+- Der Konto-Bereich erscheint erst, wenn in `docs/cloud.js` Project URL und Publishable key eingetragen sind
+
 ## 1.12.0 (in Arbeit auf dev)
 - Neue Länder und Ebenen aus den Lernempfehlungen von Plonkit: Vietnam (63 Provinzen vor der Reform 2025 mit ihren Kürzeln, gruppiert nach den 34 Provinzen seit 2025), Kenia (47 Counties), Schweiz (26 Kantone), Thailand (77 Provinzen), Frankreich (96 Départements), Costa Rica (7 Provinzen), Türkei (81 Provinzen)
 - Neue Spezialebenen für Vorwahlen: Polen (erste Ziffer der Ortsvorwahl, 9 Zonen), Frankreich (Telefonzonen 01–05), Südafrika (36 Ortsvorwahlen 0XY, Grenzen auf Gemeindeebene angenähert)
