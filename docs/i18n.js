@@ -43,6 +43,13 @@ window.I18N = {
     srsSure: 'sicher', srsLearn: 'im Lernen', srsNew: 'neu',
     srsInfo: 'Verteiltes Wiederholen: Jede Antwort in jeder Runde wird gemerkt. Falsch oder erst beim 3. Versuch: die Region ist heute wieder fällig. Beim 1. Versuch richtig: sie wandert eine Stufe weiter und kommt erst nach 1, 3, 7, 14 und zuletzt 30 Tagen wieder. Beim 2. Versuch: eine Stufe zurück. „Sicher“ heißt ab 7 Tagen Abstand. Der Fortschritt gilt für beide Spielmodi und wird nur in diesem Browser gespeichert.',
     infoAvail: 'Dieses Land ist im Quiz noch nicht verfügbar.', infoGeoYes: 'Kommt in GeoGuessr vor: Es gibt offizielle Street-View-Abdeckung.', infoGeoNo: 'Kommt in GeoGuessr nicht vor: Es gibt keine offizielle Street-View-Abdeckung.',
+    acHead: 'Konto', acIntro: 'Melde dich an, um deinen Lernfortschritt, deine Bestwerte und Einstellungen auf allen Geräten zu nutzen. Ohne Anmeldung bleibt alles wie bisher nur in diesem Browser.',
+    acEmail: 'E-Mail-Adresse', acSend: 'Login-Link senden', acCodePh: 'Code aus der E-Mail', acVerify: 'Bestätigen', acGoogle: 'Mit Google anmelden',
+    acSent: 'Wir haben dir eine E-Mail an {e} geschickt. Öffne den Link darin in diesem Browser, dann bist du angemeldet.',
+    acSentCode: 'Wir haben dir eine E-Mail an {e} geschickt. Öffne den Link darin oder gib hier den Code aus der E-Mail ein.',
+    acBadMail: 'Bitte gib eine gültige E-Mail-Adresse ein.', acBadCode: 'Bitte gib den Zahlencode aus der E-Mail ein.', acFail: 'Das hat nicht geklappt: {m}',
+    acWho: 'Angemeldet als {e}', acSyncing: 'Wird abgeglichen …', acSynced: 'Auf allen Geräten gespeichert, zuletzt um {t}', acErr: 'Abgleich fehlgeschlagen, wird später erneut versucht.', acOffline: 'Offline: wird abgeglichen, sobald du wieder online bist.',
+    acSyncNow: 'Jetzt abgleichen', acLogout: 'Abmelden',
     legActive: 'Im Quiz spielbar', legGeo: 'Kommt in GeoGuessr vor', legOff: 'Nicht in GeoGuessr', legAria: 'Legende zum Globus', legTog: 'Legende', introTog: 'Worum geht’s?', more: 'Weitere Knöpfe', fold: 'Einklappen', unfold: 'Ausklappen', special: 'Spezialebene: geht über die üblichen Verwaltungsgebiete hinaus.', version: 'Version {v}'
   },
   en: {
@@ -86,6 +93,13 @@ window.I18N = {
     srsSure: 'known', srsLearn: 'learning', srsNew: 'new',
     srsInfo: 'Spaced repetition: every answer in every round is remembered. Wrong or only on the 3rd try: the region is due again today. Right on the 1st try: it moves up one step and only comes back after 1, 3, 7, 14 and finally 30 days. On the 2nd try: one step down. “Known” means an interval of 7 days or more. Progress counts for both game modes and is only stored in this browser.',
     infoAvail: 'This country is not available in the quiz yet.', infoGeoYes: 'Appears in GeoGuessr: there is official Street View coverage.', infoGeoNo: 'Does not appear in GeoGuessr: there is no official Street View coverage.',
+    acHead: 'Account', acIntro: 'Sign in to use your learning progress, best scores and settings on all your devices. Without signing in, everything stays in this browser only, as before.',
+    acEmail: 'Email address', acSend: 'Send login link', acCodePh: 'Code from the email', acVerify: 'Confirm', acGoogle: 'Sign in with Google',
+    acSent: 'We sent an email to {e}. Open the link in it in this browser to sign in.',
+    acSentCode: 'We sent an email to {e}. Open the link in it or enter the code from the email here.',
+    acBadMail: 'Please enter a valid email address.', acBadCode: 'Please enter the number code from the email.', acFail: 'That did not work: {m}',
+    acWho: 'Signed in as {e}', acSyncing: 'Syncing …', acSynced: 'Saved on all devices, last at {t}', acErr: 'Sync failed, will retry later.', acOffline: 'Offline: will sync once you are back online.',
+    acSyncNow: 'Sync now', acLogout: 'Sign out',
     legActive: 'Playable in the quiz', legGeo: 'Appears in GeoGuessr', legOff: 'Not in GeoGuessr', legAria: 'Globe legend', legTog: 'Legend', introTog: 'What is this?', more: 'More buttons', fold: 'Collapse', unfold: 'Expand', special: 'Special level: goes beyond the usual administrative areas.', version: 'Version {v}'
   }
 };

@@ -29,16 +29,21 @@ const ROAD_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const atlasStyle = () => ({version: 8, sources: {}, layers: [{id: 'sea', type: 'background', paint: {'background-color': PAL[theme()].sea}}]});
 // Ebenen der Straßenkarte, die für das Quiz nichts bringen, aber Leistung kosten (Gebäude, POIs, Relief …)
 const DROP = /^(building|poi_|road_one_way|aeroway|airport|landuse_(pitch|track|cemetery|hospital|school)|park_outline|natural_earth|.*hatching|road_area_pattern|highway-name-(path|minor)|highway-shield-us|road_shield_us|water_name|tunnel_(path|service|minor))/;
-const APP_VERSION = '1.12.0-dev';   // siehe CHANGELOG.md; Entwicklungsstände auf dev mit Zusatz „-dev“
+const APP_VERSION = '1.13.0-dev';   // siehe CHANGELOG.md; Entwicklungsstände auf dev mit Zusatz „-dev“
 const V = APP_VERSION;             // Cache-Busting für Datendateien
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  // Jede Änderung bekommt einen Zeitstempel (gq._ts), damit die Cloud-Synchronisierung (cloud.js) weiß, was neuer ist
+  set(k, v, ts = Date.now()) {
+    try { localStorage.setItem(k, JSON.stringify(v)); const m = store.get('gq._ts') || {}; m[k] = ts; localStorage.setItem('gq._ts', JSON.stringify(m)); } catch {}
+    if (window.Cloud) Cloud.changed(k);
+  }
 };
 const OPTS = [['labels', 'optLabels'], ['merge', 'optMerge'], ['dots', 'optDots'], ['states', 'optStates'], ['grp', 'optGrp'], ['hard', 'optHard'], ['sound', 'optSound'], ['facts', 'optFacts'], ['noBorders', 'optNoBorders']];
 
 // ---------- Wiederholen: verteiltes Wiederholen mit Leitner-Stufen ----------
-// Je Ebene in localStorage unter gq.srs.<Ebene>: {Region-ID: [Stufe, fällig am Tag]}, gilt für beide Spielmodi.
+// Je Ebene in localStorage unter gq.srs.<Ebene>: {Region-ID: [Stufe, fällig am Tag, geändert (ms)]}, gilt für beide Spielmodi.
+// Der Zeitstempel entscheidet beim Abgleich zwischen Geräten, welcher Eintrag gilt (ältere Einträge haben keinen).
 // Jede Antwort jeder Runde zählt: beim 1. Versuch richtig und fällig = eine Stufe weiter (Abstand SRS_DAYS),
 // beim 2. Versuch = eine Stufe zurück (mind. 1), beim 3. Versuch oder nicht gefunden = Stufe 0 (heute wieder fällig).
 // Noch nicht fällige Regionen rücken nicht vor (sonst würde tägliches Durchspielen die Abstände aufblähen).
@@ -53,7 +58,7 @@ function srsMark(id, cls) {
   if (cls === 'ok1') { if (e && e[1] > d) return; b = e ? Math.min(e[0] + 1, top) : 1; }
   else if (cls === 'ok2') b = Math.max(1, (e ? e[0] : 1) - 1);
   else b = 0;
-  srs[id] = [b, d + SRS_DAYS[b]];
+  srs[id] = [b, d + SRS_DAYS[b], Date.now()];
   store.set(srsKey(ds.id), srs);
 }
 // Fällige Regionen einer Ebene ohne sie zu laden (für die Länder-Chips und die Ebenen-Liste)
@@ -137,7 +142,9 @@ function applyLang() {
   for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
   for (const el of document.querySelectorAll('[data-i18n-aria]')) el.setAttribute('aria-label', t(el.dataset.i18nAria));
   for (const el of document.querySelectorAll('[data-i18n-title]')) el.title = t(el.dataset.i18nTitle);
+  for (const el of document.querySelectorAll('[data-i18n-ph]')) el.placeholder = t(el.dataset.i18nPh);
   for (const el of document.querySelectorAll('.ver')) el.textContent = t('version', {v: APP_VERSION});
+  if (window.Cloud) Cloud.render();
   if (!catalog.length) return;
   renderChips();
   if (country) renderCountry(); else dsLabels();
@@ -865,6 +872,19 @@ function onHover(e) {
   tip.style.left = e.originalEvent.clientX + 14 + 'px'; tip.style.top = e.originalEvent.clientY + 12 + 'px';
 }
 
+// Nach einem Abgleich mit der Cloud: Einstellungen und Fortschritt neu aus localStorage lesen
+function reloadFromStore() {
+  const oldStyle = $('optStyle').value, st = store.get('gq.style'); if (st) $('optStyle').value = st;
+  for (const [k, id] of OPTS) { const v = store.get('gq.' + k); if (v !== null) $(id).checked = v; }
+  const gm = document.querySelector(`input[name=gmode][value="${store.get('gq.gmode') === 'type' ? 'type' : 'click'}"]`); if (gm) gm.checked = true;
+  applyTheme();
+  const l = store.get('gq.lang'); if (l && l !== lang()) document.documentElement.lang = l;
+  if (ds) srs = store.get(srsKey(ds.id)) || {};
+  applyOptions();
+  if (map && $('optStyle').value !== oldStyle) { ready = false; styleReady = false; map.setMaxBounds(null); map.setStyle(styleUrl()); }
+  applyLang();
+}
+
 // ---------- Bedienung ----------
 $('pick').onsubmit = e => { e.preventDefault(); start(); };
 $('bExplore').onclick = explore;
@@ -924,5 +944,7 @@ function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.fl
 function fmt(ms) { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c])); }
 
+// Für cloud.js (eigene Datei, läuft nach app.js): Speicher, Texte und Neuladen nach dem Abgleich
+window.GQ = {store, t, lang, reloadFromStore};
 init().catch(err => { setAsk('loadErr'); console.error(err); });
 }

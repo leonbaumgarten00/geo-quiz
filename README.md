@@ -38,11 +38,12 @@ Seterra-artiges Quiz zum Lernen von Verwaltungsgebieten für GeoGuessr: Bundesst
 - Wiederholen (verteiltes Wiederholen, Leitner-Stufen): Jede Antwort wird je Ebene und Region gemerkt (`gq.srs.<Ebene>` in localStorage). Falsches ist heute wieder fällig, Sicheres erst nach 1, 3, 7, 14 und 30 Tagen. Die Länder-Kachel zeigt, wie viele Regionen der Auswahl heute fällig sind, die Länder-Chips ein Abzeichen mit der Zahl.
 - **Karte erkunden:** Gebiete antippen zeigt ihre Namen.
 - **Einstellungen:** Kartenstil (Straßenkarte von OpenFreeMap oder leere Karte), schwerer Modus (gefundene Gebiete bleiben unmarkiert), Ortsnamen, Klickpunkte für kleine Gebiete, Grenzen der Obergebiete, Obergebiet beim Namen, Töne. Zusammenfassen von Städten mit gleichnamigem Landkreis (Deutschland, Indonesien).
+- **Konto (optional):** Anmelden per Login-Link (oder Google) gleicht Fortschritt, Bestwerte und Einstellungen über Supabase zwischen Geräten ab. Einrichtung in [SUPABASE.md](SUPABASE.md).
 - Hell/Dunkel, Deutsch/Englisch, eigenes Handy-Layout (Hoch- und Querformat, ein-/ausklappbare Kacheln). Das Desktop-Layout bleibt davon unberührt.
 
 ## Aufbau
 - `docs/` ist die App (statisch). `.github/workflows/pages.yml` veröffentlicht `main` unter `/` und `dev` unter `/dev/`. Lokal: `cd docs && python3 -m http.server`.
-- `docs/index.html`: Markup und CSS (Handy-Regeln in eigenen Media-Queries). `docs/app.js`: Spiellogik, Globus, Karte (MapLibre GL JS in `docs/vendor/`, BSD-3-Clause). `docs/i18n.js`: alle Texte DE/EN.
+- `docs/index.html`: Markup und CSS (Handy-Regeln in eigenen Media-Queries). `docs/app.js`: Spiellogik, Globus, Karte (MapLibre GL JS in `docs/vendor/`, BSD-3-Clause). `docs/i18n.js`: alle Texte DE/EN. `docs/cloud.js`: Konto und Abgleich (supabase-js in `docs/vendor/`, MIT, wird erst bei Bedarf geladen), Schema in `supabase/schema.sql`.
 - `docs/data/datasets.json`: Liste der Ebenen mit Beschriftungen je Land (`labels`), Obergruppen (`sups`) und Spezialebenen (`special`).
 - `docs/data/<id>.json`: `{title, attribution, bounds, merge[], regions[{id,name,type,group,sup?,area,c,bbox}], kreise (GeoJSON, properties.id), laender (GeoJSON), mask, border}`. `c` ist ein Punkt im Inneren des Gebiets (Klickpunkt, Eingabefeld).
 - `docs/data/world.json` und `docs/globe/` (Relief- und Meerestiefen-Kacheln): Globus. `docs/data/geoguessr-coverage.json`: Länder mit Street-View-Abdeckung.
