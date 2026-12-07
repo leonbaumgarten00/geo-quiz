@@ -3,8 +3,8 @@
 // Einträge gq.* (Fortschritt, Bestwerte, Einstellungen) in der Tabelle public.progress gespeichert, eine Zeile je Schlüssel.
 // Einrichtung: siehe SUPABASE.md. Solange CLOUD.url leer ist, erscheint der Konto-Bereich nicht.
 const CLOUD = {
-  url: '',          // Project URL, z. B. https://abcdefghijkl.supabase.co
-  key: '',          // Publishable key (sb_publishable_…) oder anon public key; darf öffentlich im Code stehen
+  url: 'https://sllcqxfwtlnzjbewoxps.supabase.co',          // Project URL, z. B. https://abcdefghijkl.supabase.co
+  key: 'sb_publishable_Tpy21d1CrkOW_hT3nJjlIQ_PK6Au5PT',          // Publishable key (sb_publishable_…) oder anon public key; darf öffentlich im Code stehen
   google: false,    // true, sobald der Google-Anbieter in Supabase eingerichtet ist
   code: false       // true, wenn die Login-E-Mail auch den Code {{ .Token }} enthält (nur mit eigenem SMTP änderbar)
 };
