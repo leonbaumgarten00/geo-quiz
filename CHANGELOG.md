@@ -8,6 +8,9 @@ Die Versionsnummer steht in `docs/app.js` (`APP_VERSION`) und im Hauptmenü. Auf
 - Erst nach Leons Bestätigung wird `dev` in `main` übernommen, der Zusatz `-dev` entfernt und die Version als Tag `vX.Y.Z` markiert.
 - `main` ist die Version unter https://leonbaumgarten00.github.io/geo-quiz/.
 
+## 1.13.1 (in Arbeit auf dev)
+- Supabase-Projekt (Frankfurt) eingetragen: der Konto-Bereich in den Einstellungen ist jetzt sichtbar
+
 ## 1.13.0 (in Arbeit auf dev)
 - Konto und geräteübergreifender Fortschritt (optional): In den Einstellungen unter „Konto“ per Login-Link an die E-Mail (optional mit Google) anmelden. Wiederholen-Fortschritt, Bestwerte und Einstellungen werden dann über Supabase auf allen Geräten abgeglichen. Ohne Anmeldung bleibt alles nur im Browser
 - Abgleich: je Region gilt die zuletzt gegebene Antwort (Einträge tragen jetzt einen Zeitstempel), Bestwerte: der bessere Lauf, Einstellungen: die neuere Wahl. Beim ersten Anmelden werden die Daten des Browsers mit dem Konto zusammengeführt
